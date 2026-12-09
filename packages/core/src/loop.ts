@@ -1,6 +1,6 @@
 import type { BatchCache } from './cache';
-import { runGate } from './gate';
-import type { LlmUsage } from './llm';
+import { runGate, type GateResult } from './gate';
+import { LlmFormatError, type LlmUsage } from './llm';
 import type { GlossaryArm } from './prompts';
 import { runChapter, type RunLog, type RunRecord } from './runs';
 import { segment, type CutFn } from './segment';
@@ -42,6 +42,11 @@ export interface MiningOutcome {
   warnings: string[];
   /** null when no gate call was made (no new candidates). */
   usage: LlmUsage | null;
+  /**
+   * False when the gate's reply was unusable. The chapter is then left
+   * unmined so the next translation tries the gate again.
+   */
+  complete: boolean;
 }
 
 export interface ChapterOutcome {
@@ -89,15 +94,31 @@ export async function processChapter(
       topK: deps.topK ?? DEFAULT_TOP_K,
       exclude: known,
     });
-    mining = { candidates, added: [], keptCount: 0, warnings: [], usage: null };
+    mining = { candidates, added: [], keptCount: 0, warnings: [], usage: null, complete: true };
     if (candidates.length > 0) {
-      const gate = await runGate({
-        apiKey: deps.apiKey,
-        model: deps.model,
-        chapterText,
-        candidates: candidates.map((c) => c.zh),
-      });
+      let gate: GateResult;
+      try {
+        gate = await runGate({
+          apiKey: deps.apiKey,
+          model: deps.model,
+          chapterText,
+          candidates: candidates.map((c) => c.zh),
+        });
+      } catch (err) {
+        // An unreadable gate reply should not block reading the chapter:
+        // log it, leave the chapter unmined, and translate anyway.
+        if (!(err instanceof LlmFormatError)) throw err;
+        gate = {
+          kept: [],
+          discarded: [],
+          warnings: [err.message.slice(0, 200)],
+          answered: false,
+          usage: err.usage,
+          latencyMs: err.latencyMs,
+        };
+      }
       // Log the paid gate call before anything else can fail.
+      const issues = gate.warnings.length ? `; ${gate.warnings.join('; ').slice(0, 300)}` : '';
       await deps.log.putCall({
         runId,
         kind: 'gate',
@@ -107,7 +128,9 @@ export async function processChapter(
         outTokens: gate.usage.outTokens,
         latencyMs: gate.latencyMs,
         cached: false,
-        note: `${candidates.length} candidates, ${gate.kept.length} kept${gate.warnings.length ? `; ${gate.warnings.join('; ').slice(0, 300)}` : ''}`,
+        note: gate.answered
+          ? `${candidates.length} candidates, ${gate.kept.length} kept${issues}`
+          : `${candidates.length} candidates, unusable reply${issues}`,
       });
       mining.added = await deps.glossary.addKeptTerms(
         input.novelId,
@@ -117,8 +140,9 @@ export async function processChapter(
       mining.keptCount = gate.kept.length;
       mining.warnings = gate.warnings;
       mining.usage = gate.usage;
+      mining.complete = gate.answered;
     }
-    await deps.glossary.markChapterMined(input.novelId, input.chapterKey);
+    if (mining.complete) await deps.glossary.markChapterMined(input.novelId, input.chapterKey);
   }
 
   opts.onStage?.('translating');

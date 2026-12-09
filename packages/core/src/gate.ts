@@ -43,6 +43,8 @@ export interface GateDecision {
   discarded: string[];
   /** Entries that were dropped or repaired, for the run log. */
   warnings: string[];
+  /** False when the response had no usable list of answers (the gate should be retried). */
+  answered: boolean;
 }
 
 /** Longest full name the gate may return; longer strings are phrases, not names. */
@@ -80,8 +82,10 @@ export function parseGateResponse(
   const seen = new Set<string>();
   /** Candidates covered by a kept full name. */
   const coveredBy = new Map<string, string>();
-  const rows =
-    json && typeof json === 'object' && Array.isArray((json as { terms?: unknown }).terms)
+  // Models sometimes drop the wrapper object and return the bare array.
+  const rows = Array.isArray(json)
+    ? (json as unknown[])
+    : json && typeof json === 'object' && Array.isArray((json as { terms?: unknown }).terms)
       ? ((json as { terms: unknown[] }).terms as unknown[])
       : null;
   if (!rows) warnings.push('response has no "terms" array');
@@ -90,16 +94,18 @@ export function parseGateResponse(
     const r = row as Record<string, unknown>;
     const zh = typeof r.zh === 'string' ? r.zh.trim() : '';
     if (!zh) continue;
+    // Accept "true" as a string too; anything else counts as discard.
+    const keep = r.keep === true || r.keep === 'true';
     let base: string | null = allowed.has(zh) ? zh : null;
     if (!base) {
-      base = r.keep === true ? fullNameOf(zh, candidates, chapterText) : null;
+      base = keep ? fullNameOf(zh, candidates, chapterText) : null;
       if (!base) {
         warnings.push(`not a candidate or a full name in the chapter: ${zh}`);
         continue;
       }
     }
     seen.add(base);
-    if (r.keep !== true) continue;
+    if (!keep) continue;
     const en = typeof r.en === 'string' ? r.en.trim() : '';
     if (!en) {
       warnings.push(`kept without English: ${zh}`);
@@ -123,7 +129,7 @@ export function parseGateResponse(
   const discarded = candidates.filter((c) => !kept.has(c) && !coveredBy.has(c));
   const missing = candidates.filter((c) => !seen.has(c)).length;
   if (rows && missing > 0) warnings.push(`${missing} candidate(s) not answered`);
-  return { kept: [...kept.values()], discarded, warnings };
+  return { kept: [...kept.values()], discarded, warnings, answered: rows !== null };
 }
 
 export interface GateResult extends GateDecision {

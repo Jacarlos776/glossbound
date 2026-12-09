@@ -99,6 +99,20 @@ describe('parseGateResponse', () => {
     expect(d.kept).toEqual([]);
     expect(d.discarded).toEqual(CANDIDATES);
     expect(d.warnings).toContain('response has no "terms" array');
+    expect(d.answered).toBe(false);
+  });
+
+  it('accepts a bare array and keep given as the string "true"', () => {
+    const d = parseGateResponse(
+      [
+        { zh: '石小白', keep: 'true', en: 'Shi Xiaobai', category: 'person' },
+        { zh: '世界', keep: 'false' },
+      ],
+      CANDIDATES,
+    );
+    expect(d.answered).toBe(true);
+    expect(d.kept).toEqual([{ zh: '石小白', en: 'Shi Xiaobai', category: 'person' }]);
+    expect(d.discarded).toContain('世界');
   });
 });
 

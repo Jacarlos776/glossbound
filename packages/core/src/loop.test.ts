@@ -74,6 +74,28 @@ async function setup(extra: Partial<LoopDeps> = {}) {
 
 afterEach(() => vi.unstubAllGlobals());
 
+/** Fake Gemini whose gate reply is `gateText` (raw model text); translation works normally. */
+function stubGeminiGate(gateText: string, prompts: string[]) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: string, init: RequestInit) => {
+      const prompt = JSON.parse(init.body as string).contents[0].parts[0].text as string;
+      prompts.push(prompt);
+      const n = (prompt.match(/<p\d+>/g) ?? []).length;
+      const text = prompt.startsWith('You are building a terminology glossary')
+        ? gateText
+        : JSON.stringify({ paragraphs: Array.from({ length: n }, (_, i) => `EN-${i}`) });
+      return new Response(
+        JSON.stringify({
+          candidates: [{ content: { parts: [{ text }] } }],
+          usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 10 },
+        }),
+        { status: 200 },
+      );
+    }),
+  );
+}
+
 describe('processChapter', () => {
   it('mines first, saves kept terms, then injects only matched terms', async () => {
     const prompts: string[] = [];
@@ -106,6 +128,44 @@ describe('processChapter', () => {
     const calls = await log.listCalls(out.run.runId);
     expect(calls.map((c) => c.kind)).toEqual(['gate', 'translate']);
     expect(await glossary.isChapterMined(novelId, 'c1')).toBe(true);
+  });
+
+  it('leaves the chapter unmined when the gate reply has no answers, and still translates', async () => {
+    const prompts: string[] = [];
+    stubGeminiGate(JSON.stringify({ result: 'nothing useful' }), prompts);
+    const { glossary, log, deps, novelId } = await setup({ batchSize: 'chapter' });
+    const ch1 = { novelId, chapterKey: 'c1', chapterNumber: 1, chapterTitle: '', paragraphs: CH1 };
+    const out = await processChapter(deps, ch1);
+
+    expect(out.mining!.complete).toBe(false);
+    expect(out.mining!.added).toEqual([]);
+    expect(out.texts).toHaveLength(3);
+    expect(await glossary.isChapterMined(novelId, 'c1')).toBe(false);
+    const gateCall = (await log.listCalls(out.run.runId)).find((c) => c.kind === 'gate');
+    expect(gateCall?.note).toMatch(/unusable reply/);
+
+    // The next translation asks the gate again.
+    prompts.length = 0;
+    await processChapter(deps, ch1);
+    expect(prompts[0]).toMatch(/^You are building a terminology glossary/);
+  });
+
+  it('translates anyway when the gate reply is not JSON', async () => {
+    const prompts: string[] = [];
+    stubGeminiGate('Sorry, here are the terms: 石小白', prompts);
+    const { glossary, deps, novelId } = await setup({ batchSize: 'chapter' });
+    const out = await processChapter(deps, {
+      novelId,
+      chapterKey: 'c1',
+      chapterNumber: 1,
+      chapterTitle: '',
+      paragraphs: CH1,
+    });
+
+    expect(out.mining!.complete).toBe(false);
+    expect(out.mining!.usage).toEqual({ inTokens: 100, outTokens: 10 });
+    expect(out.texts).toHaveLength(3);
+    expect(await glossary.isChapterMined(novelId, 'c1')).toBe(false);
   });
 
   it('skips the gate when re-translating a mined chapter and for known terms', async () => {

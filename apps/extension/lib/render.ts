@@ -13,7 +13,7 @@ export const TRANS_ATTR = 'data-sp-trans';
 export const STYLE_ID = 'sp-reader-style';
 export const BANNER_ID = 'sp-reader-banner';
 export const TOGGLE_ID = 'sp-reader-toggle';
-export const APP_NAME = 'Glossary Translator';
+export const APP_NAME = 'Glossbound';
 
 export type ReaderMode = 'translated' | 'original';
 
@@ -24,6 +24,13 @@ html[data-sp-mode="original"] [data-sp-trans] { display: none !important; }
 [data-sp-trans] { box-sizing: border-box; margin-top: 24px; margin-bottom: 34px;
   font-family: Georgia, "Times New Roman", serif; font-size: 17px; line-height: 1.75; color: #222;
   text-align: left; }
+/* Chinese sites often set word-break: break-all for CJK text, which splits English words
+   mid-word. !important plus the :not(#id) chain (specificity 3,1,0) outranks site rules
+   such as #content p { word-break: break-all !important }. */
+[data-sp-trans]:not(#sp-x):not(#sp-x):not(#sp-x),
+[data-sp-trans]:not(#sp-x):not(#sp-x):not(#sp-x) * { word-break: normal !important;
+  overflow-wrap: break-word !important; letter-spacing: normal !important;
+  white-space: normal !important; }
 [data-sp-trans] .sp-title { font-family: Georgia, serif; font-weight: normal; font-size: 24px;
   line-height: 1.3; margin: 0 0 4px; color: #222; }
 [data-sp-trans] .sp-byline { font-family: "Segoe UI", system-ui, sans-serif; font-size: 12px;

@@ -71,7 +71,7 @@ describe('renderChapter / undoChapter', () => {
     expect(holder.previousElementSibling).toBe(content());
     expect(holder.querySelector('.sp-title')!.textContent).toBe('Chapter 12: The Third Option');
     expect(holder.querySelector('.sp-byline')!.textContent).toBe(
-      'Translated by Glossary Translator · 3 glossary terms applied',
+      'Translated by Glossbound · 3 glossary terms applied',
     );
     expect([...holder.querySelectorAll('p')].map((p) => p.textContent)).toEqual([
       'Shi Xiaobai stared.',

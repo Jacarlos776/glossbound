@@ -1,156 +1,130 @@
-# Xianxia Translator
+# Glossbound
 
-A Python framework for translating long Chinese web novels into English using LLMs, with persistent state management across thousands of chapters — plus a Chrome extension for real-time in-browser reading.
+<!-- TODO: rename the repo folder and GitHub repo to glossbound. -->
 
----
+Read Chinese webnovels in English, right on the page, with names and terms that stay the
+same from chapter 1 to chapter 1,000.
 
-## Components
+Machine translation of webnovels falls apart over long series: 石小白 is "Shi Xiaobai" in
+one chapter and "Stone Little White" in the next, a sect changes its name every few
+chapters, and cultivation realms drift between three different English renderings. This
+extension translates a chapter in place and builds a glossary for each novel as you read,
+so every later chapter uses the same English for the same term.
 
-| Component | Directory | Status |
-|---|---|---|
-| **Batch Translator** | `src/translation_project/core/` | Production (1,428 chapters translated) |
-| **Chrome Extension** | `extension-v2/` | UI complete, needs V1.0 standalone refactor |
-| **API Server** | `src/translation_project/server_v2/` | Functional, known bugs being fixed |
-| **Python Adapters** | `src/translation_project/adapters/` | Partially built (69shuba + generic) |
-| **Web Dashboard** | `dashboard/` | Scaffold only |
-| **V1 Extension** | `extension/` | **Deprecated** — delete candidate |
-
-See `docs/REPO-REPORT.md` for a full audit of every file.
+> **Status:** pre-release. Not on the Chrome Web Store yet. TODO: screenshot / GIF here.
 
 ---
 
-## Batch Translation (Python)
+## Features
 
-### Project structure
+- **In-place translation.** Click Translate in the popup; the chapter text is replaced with
+  English in the site's own layout. Toggle back to the original at any time.
+- **A glossary that builds itself.** On each new chapter the extension finds likely
+  names and terms, asks the model which ones are real terms and
+  how to render them, and saves them to that novel's glossary.
+- **See what was applied.** Glossary terms in the translation are underlined; hover to see
+  the Chinese source. The popup shows how many terms were used and which were new.
+- **Bring your own API key.** Calls go straight from your browser to the model provider.
+  No server, no account, nothing stored anywhere but your browser.
 
-```
-src/translation_project/
-├── core/
-│   ├── engine.py          # Main pipeline (batch translation, state updates)
-│   ├── prompts.py         # Prompt templates (translation, state, glossary)
-│   └── state.py           # StateManager (JSON I/O, context assembly)
-├── providers/             # 8 LLM adapters (Gemini, Claude, OpenCode, etc.)
-├── server_v2/             # FastAPI server for extension
-│   ├── server.py
-│   ├── novel_store.py
-│   ├── translate.py
-│   └── provider.py
-├── adapters/              # Site-specific chapter downloaders
-│   ├── _base.py
-│   ├── registry.py
-│   ├── shuba.py
-│   └── fetchers/
-├── features/              # Ancillary features
-│   ├── epub/              # EPUB conversion
-│   ├── eval/              # Translation evaluation
-│   ├── glossary/          # Glossary bootstrapping and audit
-│   ├── export/            # Markdown → EPUB export
-│   └── style/             # Style learning from samples
-└── utils/                 # Chinese text, config, env, JSON extraction
+### Supported sites
 
-extension-v2/              # Chrome extension (Vite + Lit + TypeScript)
-├── src/background/        # Service worker (message router)
-├── src/content/           # Content script (extraction, toolbar, cache)
-├── src/popup/             # Popup UI (Lit web components)
-└── src/lib/               # Shared (API client, messages, site rules)
-
-dashboard/                 # React + Tailwind web dashboard (scaffold)
-```
-
-### Quick Start
-
-**1. Install**
-```bash
-pip install -r requirements.txt
-pip install -e .          # Install in editable mode
-```
-
-**2. Set up a novel**
-```bash
-cp -r novels/sample-novel novels/my-novel
-```
-Edit `novels/my-novel/config.json`. Add API keys to root `.env`.
-
-**3. Convert EPUB to chapters**
-```bash
-python scripts/convert-epub.py
-```
-Move output into `novels/my-novel/raw-chapters/`.
-
-**4. Bootstrap glossary (optional)**
-```bash
-python scripts/bootstrap-glossary.py --novel my-novel --wiki https://example.fandom.com
-```
-
-**5. Translate**
-```bash
-python scripts/translate.py --novel my-novel --provider opencode
-python scripts/translate.py --novel my-novel --loop    # Run overnight
-```
-
-**6. Export to EPUB**
-```bash
-python scripts/export-epub.py --novel my-novel
-```
-
-Providers: `gemini`, `claude`, `opencode`, `openrouter`, `groq`, `mistral`, `cerebras`, `auto` (rotates all).
-
-### Translation Freedom
-
-| Level | Name | Behavior |
-|---|---|---|
-| 1 | Literal | Match source sentence structure closely |
-| 2 | Conservative | Reword for clarity, preserve structure |
-| 3 | Balanced | Natural translation, light rephrasing |
-| 4 | Flowing | Restructure sentences, trim padding |
-| 5 | Liberal | Full prose adaptation |
+| Site                                         | Support                                                     |
+| -------------------------------------------- | ----------------------------------------------------------- |
+| 69shuba (69shu.com, 69shuba.com, 69shuba.tw) | Built-in rule, book detected from URL                       |
+| WuxiaWorld                                   | Built-in rule                                               |
+| NovelUpdates forum                           | Built-in rule                                               |
+| Any other site                               | Generic content detection on click; you name the novel once |
 
 ---
 
-## Chrome Extension
+## Install
 
-### Setup
-```bash
-cd extension-v2
+### From source
+
+```powershell
+git clone <repo-url>
+cd glossbound
 npm install
 npm run build
 ```
-Load `dist/` as unpacked extension in Chrome.
 
-### Start the server
-```bash
-python scripts/serve-v2.py    # Starts at localhost:8010
+Then in Chrome: `chrome://extensions` → enable **Developer mode** → **Load unpacked** →
+select `apps/extension/.output/chrome-mv3`.
+
+### Set up
+
+1. Open the extension popup → gear icon.
+2. Paste an API key. TODO: list providers once decided (Gemini today; OpenAI-compatible
+   endpoints such as OpenRouter or a local Ollama are planned).
+3. Open a chapter on a supported site and click **Translate chapter**.
+
+---
+
+## How it works
+
+```
+chapter text
+   │
+   ├─► segment (jieba) ─► TF-IDF top candidates ─► LLM gate: keep / discard + English
+   │                                                     │
+   │                                     new terms saved to the novel's glossary
+   │                                                     │
+   └─► match glossary terms in the chapter (longest match wins) ─┘
+                │
+                ▼
+     translate with only the matched terms in the prompt ─► render in page
 ```
 
-The extension currently depends on the server. V1.0 will add standalone LLM API calls directly from the background SW.
+- **Term discovery:** chapters are segmented with `jieba-wasm` in the service worker and
+  scored against a bundled IDF table, so recurring names rank high and common words rank
+  low. Only candidates not already in the glossary go to the model.
+- **Matching:** leftmost-longest, non-overlapping substring match; one-character terms are
+  ignored.
+- **Storage:** glossaries and settings live in IndexedDB (Dexie) and `chrome.storage.local`.
 
 ---
 
-## Engineering Highlights
+## Development
 
-- **Tiered context injection** — key terms always injected; everything else only when detected in current batch. Keeps context under ~56K chars at 1,000+ chapters.
-- **JSON-delta state management** — incremental updates, not full rewrites. Crash-resistant.
-- **8 LLM providers** — single interface: Gemini, Claude, OpenCode, OpenRouter, Groq, Mistral, Cerebras, Ollama.
-- **Chained glossary extraction** — multi-turn LLM follow-up while context is warm, captures CJK source fields reliably.
-- **Concurrent extension workers** — 4-6 workers translate paragraphs in parallel with ordered delivery.
-- **IndexedDB paragraph cache** — SHA-256 hashing, 5,000-entry LRU eviction.
+```
+packages/core/     pipeline: segment, tfidf, gate, matcher, prompts, translate, loop
+apps/extension/    WXT + React MV3 extension (popup, content script, service worker)
+tools/             build-idf script
+```
+
+```powershell
+npm run dev          # WXT dev build with reload
+npm run build        # production build
+npm run test         # vitest (core + extension)
+npm run typecheck
+npm run lint
+```
+
+Commits follow Conventional Commits (enforced by commitlint).
 
 ---
 
-## Research Context
+## Roadmap
 
-This project is the testbed for an academic paper on state-managed long-document machine translation. See `docs/SP.md` for the proposal.
+Things the extension needs to be something people use every day. TODO: trim/reorder.
+
+- [ ] Provider choice and model picker (Gemini, OpenAI-compatible, Ollama)
+- [ ] Edit, delete and add glossary terms by hand; import/export glossary JSON
+- [ ] Streaming, so the first paragraphs show while the rest translate
+- [ ] Translation cache, so re-opening a chapter costs nothing
+- [ ] Auto-translate next chapter / translate on page load
+- [ ] More site rules (e.g. other Chinese raw sites)
+- [ ] Chrome Web Store listing
 
 ---
 
-## Docs Index
+## Related work
 
-| File | Purpose |
-|---|---|
-| `docs/v1.0-scope.md` | V1.0 shipping target |
-| `docs/v2-roadmap.md` | Full V2 feature spec |
-| `docs/BUILD-TODO.md` | Concrete implementation plan |
-| `docs/REPO-REPORT.md` | Full codebase audit (July 2026) |
-| `docs/architecture/` | Design docs (batching, extension, server, pipeline) |
-| `docs/eval-plan.md` | Evaluation infrastructure |
-| `docs/research/` | Commercial analysis, extension architecture research |
+- **Batch translator (Python):** an earlier command-line pipeline that translated 1,428
+  chapters of _The Mirror Legacy_ with persistent glossary and plot state. It now lives in
+  its own repo, `xianxia-batch-translator`. TODO: link once it is on GitHub.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

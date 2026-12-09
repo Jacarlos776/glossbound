@@ -10,6 +10,7 @@ import {
 } from '../../lib/settings';
 
 import { withTimeout } from './async';
+import { CLOSE } from './icons';
 
 export default function SettingsView(props: { onBack: () => void }) {
   const [key, setKey] = useState('');
@@ -53,6 +54,14 @@ export default function SettingsView(props: { onBack: () => void }) {
             Settings
           </button>
         </h1>
+        <button
+          className="icon-btn"
+          title="Back to translation"
+          aria-label="Back to translation"
+          onClick={props.onBack}
+        >
+          {CLOSE}
+        </button>
       </div>
 
       <div className="sec">

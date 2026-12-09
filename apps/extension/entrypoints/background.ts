@@ -45,6 +45,7 @@ export default defineBackground(() => {
       TRANSLATE_TAB: () => translateTab((msg as { tabId: number }).tabId),
       SET_MODE: () => setMode(msg as Extract<PopupMessage, { type: 'SET_MODE' }>),
       BIND_NOVEL: () => bindNovel(msg as Extract<PopupMessage, { type: 'BIND_NOVEL' }>),
+      UNBIND_NOVEL: () => unbindNovel((msg as { tabId: number }).tabId),
     };
     const handler = handlers[msg?.type];
     if (!handler) return false;
@@ -166,6 +167,7 @@ async function getTabState(tabId: number): Promise<StateResponse> {
       paragraphCount: page.paragraphs.length,
     },
     novel: novel ? { ...choice(novel), termCount: await glossary.countTerms(novel.id) } : null,
+    bound: !!novel && identifyNovel(page.url).kind === 'binding',
     novels: novel ? [] : (await glossary.listNovels()).map(choice),
     lastRun: novel
       ? ((await latestSummary(novel.id, chapterKeyFor(page.url))) ??
@@ -195,6 +197,15 @@ async function bindNovel(msg: {
   }
   await db.bindings.put({ key: id.bindingKey, novelId });
   return getTabState(msg.tabId);
+}
+
+/** Undo a wrong pick: the novel and its glossary stay, only this book's link is removed. */
+async function unbindNovel(tabId: number): Promise<StateResponse> {
+  const page = await readPage(tabId);
+  const id = identifyNovel(page.url);
+  if (id.kind !== 'binding') throw new Error('This site picks its novel automatically.');
+  await db.bindings.delete(id.bindingKey);
+  return getTabState(tabId);
 }
 
 async function setMode(msg: {
@@ -320,6 +331,13 @@ async function translateTab(tabId: number): Promise<TranslateResponse> {
       chapterNumber,
       termsUsed: out.injected.length,
       addedIds: out.mining?.added.map((t) => t.id) ?? [],
+      mining: out.mining
+        ? {
+            candidates: out.mining.candidates.length,
+            kept: out.mining.keptCount,
+            complete: out.mining.complete,
+          }
+        : null,
       tokens: usage.inTokens === null && usage.outTokens === null ? null : total(usage),
       calls: out.translateCalls + (out.mining?.usage ? 1 : 0) + extraCalls,
       createdAt: new Date().toISOString(),

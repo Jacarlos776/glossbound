@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import type { StateResponse, TabState, TranslateResponse } from '../../lib/messages';
+import { miningNote } from '../../lib/summary';
 
 import type { View } from './App';
 import { RUN_TIMEOUT_MS, withTimeout } from './async';
@@ -54,6 +55,21 @@ export default function MainView(props: {
     props.onRefresh();
   };
 
+  const changeNovel = async () => {
+    if (tabId === null) return;
+    setError(null);
+    try {
+      const res = (await chrome.runtime.sendMessage({
+        type: 'UNBIND_NOVEL',
+        tabId,
+      })) as StateResponse;
+      if (!res.ok) throw new Error(res.error);
+      onState(res.state);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+
   const toggleMode = async () => {
     if (tabId === null || state?.status !== 'ready') return;
     const mode = state.mode === 'original' ? 'translated' : 'original';
@@ -64,7 +80,7 @@ export default function MainView(props: {
   return (
     <div>
       <div className="top">
-        <h1>Glossary Translator</h1>
+        <h1>Glossbound</h1>
         <button
           className="icon-btn"
           title="Settings"
@@ -107,6 +123,18 @@ export default function MainView(props: {
                 : state.page.chapterTitle || 'Chapter'}{' '}
               &middot; {state.page.paragraphCount} paragraphs
             </div>
+            {state.bound && (
+              <div className="note">
+                Wrong novel?{' '}
+                <button
+                  className="link"
+                  disabled={busy || state.running}
+                  onClick={() => void changeNovel()}
+                >
+                  Change
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="sec tight">
@@ -146,6 +174,11 @@ export default function MainView(props: {
                   <span>New terms added</span>
                   <span className="strong">{state.lastRun.addedIds.length}</span>
                 </div>
+                {miningNote(state.lastRun.mining) && (
+                  <div className="note" style={{ marginTop: 0, marginBottom: 6 }}>
+                    {miningNote(state.lastRun.mining)}
+                  </div>
+                )}
                 <div className="row">
                   <span>Tokens</span>
                   <span className="muted">{fmt(state.lastRun.tokens)}</span>

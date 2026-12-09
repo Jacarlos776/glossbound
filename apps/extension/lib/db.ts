@@ -27,6 +27,11 @@ export interface RunSummary {
   termsUsed: number;
   /** Terms the gate added while mining this chapter. */
   addedIds: string[];
+  /**
+   * What the term search did on this run. null: skipped because the chapter
+   * was searched before. Absent on summaries saved by older builds.
+   */
+  mining?: { candidates: number; kept: number; complete: boolean } | null;
   /** All tokens this chapter cost: title + gate + translation (in + out). */
   tokens: number | null;
   calls: number;

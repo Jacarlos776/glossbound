@@ -1,4 +1,4 @@
 {
-  "*.{ts,tsx}": ["eslint --fix --config extension-v2/eslint.config.mjs", "prettier --write"],
+  "*.{ts,tsx}": ["eslint --fix", "prettier --write"],
   "*.{json,md,css,html}": ["prettier --write"]
 }

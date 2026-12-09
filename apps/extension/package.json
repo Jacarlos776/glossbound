@@ -1,0 +1,32 @@
+{
+  "name": "@glossbound/extension",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "assets": "node scripts/copy-wasm.mjs",
+    "dev": "npm run assets && wxt",
+    "build": "npm run assets && wxt build",
+    "zip": "npm run assets && wxt zip",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "postinstall": "wxt prepare"
+  },
+  "dependencies": {
+    "@glossbound/core": "*",
+    "dexie": "^4.4.6",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4",
+    "jieba-wasm": "2.4.0"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.0.281",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@wxt-dev/module-react": "^1.2.2",
+    "jsdom": "^29.1.1",
+    "typescript": "^5.5.4",
+    "vitest": "^5.0.3",
+    "wxt": "^0.21.0"
+  }
+}

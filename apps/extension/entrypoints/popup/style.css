@@ -1,0 +1,276 @@
+/* Ported from figures/mockups/base.css, glossary.html and popup.html. */
+:root {
+  --ink: #1f1f1f;
+  --muted: #6b6b68;
+  --faint: #7a7a76;
+  --hint: #9a9a96;
+  --line: #d6d6d3;
+  --rule: #ececea;
+  --row: #f0f0ee;
+  --accent: #2b4c7e;
+  --danger: #7f1d1d;
+}
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+html,
+body {
+  background: #fff;
+}
+body {
+  width: 340px;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-size: 13px;
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+.zh {
+  font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
+}
+.muted {
+  color: var(--muted);
+}
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--rule);
+}
+.top h1 {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.1px;
+}
+.icon-btn {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  border-radius: 4px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.icon-btn:hover {
+  background: var(--row);
+}
+.back {
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13px;
+  padding: 0;
+}
+.sec {
+  padding: 14px;
+}
+.sec.tight {
+  padding-top: 0;
+}
+.label {
+  font-size: 11px;
+  color: var(--faint);
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  margin-bottom: 6px;
+}
+.btn {
+  display: block;
+  width: 100%;
+  text-align: center;
+  padding: 9px 0;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+.btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.btn.primary {
+  background: var(--accent);
+  color: #fff;
+}
+.btn.ghost {
+  background: #fff;
+  color: var(--ink);
+  border-color: var(--line);
+  font-weight: 500;
+}
+.gap {
+  height: 8px;
+}
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.row + .row {
+  margin-top: 5px;
+}
+.strong {
+  font-weight: 600;
+}
+.hr {
+  border-top: 1px solid var(--rule);
+}
+.link {
+  color: var(--accent);
+  font-weight: 600;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  padding: 0;
+}
+.note {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 8px;
+  line-height: 1.45;
+}
+.error {
+  font-size: 12px;
+  color: var(--danger);
+  background: #fdf2f2;
+  border-radius: 6px;
+  padding: 8px 10px;
+  margin-top: 10px;
+  line-height: 1.45;
+}
+.field {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 7px 10px;
+  background: #fff;
+}
+.field:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+/* Glossary viewer */
+.search {
+  margin: 12px 14px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--hint);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 7px 10px;
+}
+.search input {
+  border: 0;
+  outline: 0;
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+}
+.search input::placeholder {
+  color: var(--hint);
+}
+/* One row like the mockup; the sixth chip (Setting) scrolls into view. */
+.chips {
+  display: flex;
+  gap: 6px;
+  padding: 0 14px 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.chips::-webkit-scrollbar {
+  display: none;
+}
+.chip {
+  flex: none;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: 12px;
+  color: #4a4a47;
+  background: #fff;
+  cursor: pointer;
+}
+.chip.on {
+  background: var(--ink);
+  color: #fff;
+  border-color: var(--ink);
+}
+.t {
+  display: grid;
+  grid-template-columns: 86px 1fr 78px;
+  gap: 8px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--row);
+  align-items: baseline;
+}
+.t .zh {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.t .cat {
+  font-size: 11px;
+  color: var(--faint);
+  text-align: right;
+}
+.t .new {
+  font-size: 10px;
+  color: var(--accent);
+  font-weight: 600;
+  margin-left: 6px;
+}
+.t.head {
+  font-size: 11px;
+  color: var(--faint);
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  border-top: none;
+  padding-top: 4px;
+  padding-bottom: 6px;
+}
+.more {
+  display: block;
+  width: 100%;
+  text-align: center;
+  font-size: 12px;
+  color: var(--hint);
+  padding: 8px 14px 10px;
+  border: 0;
+  border-top: 1px solid var(--row);
+  background: none;
+  cursor: pointer;
+}
+.empty {
+  padding: 18px 14px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* Novel picker */
+.choice {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+}
+.choice + .choice {
+  margin-top: 6px;
+}

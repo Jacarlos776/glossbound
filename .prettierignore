@@ -1,0 +1,3 @@
+# Generated data; keep compact (tools/build-idf.mjs)
+apps/extension/public/*.json
+package-lock.json

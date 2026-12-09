@@ -111,6 +111,8 @@ Things the extension needs to be something people use every day. TODO: trim/reor
 
 - [ ] Provider choice and model picker (Gemini, OpenAI-compatible, Ollama)
 - [ ] Edit, delete and add glossary terms by hand; import/export glossary JSON
+- [ ] Cultural notes: highlight references English readers may miss (996, 内卷, idioms,
+      history) with a short explanation on hover; can be turned off in Settings
 - [ ] Streaming, so the first paragraphs show while the rest translate
 - [ ] Translation cache, so re-opening a chapter costs nothing
 - [ ] Auto-translate next chapter / translate on page load

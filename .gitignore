@@ -1,0 +1,52 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# IDE / editor (personal, not project config)
+.vscode/
+.idea/
+*.code-workspace
+
+# API keys — never commit
+.env
+novels/*/.env
+
+# Novel chapter files — not source-controlled (large, regeneratable)
+novels/*/raw-chapters/
+novels/*/translated/
+
+# Novel state — runtime artifacts except glossary (high-value curated data)
+novels/*/state/*
+!novels/*/state/glossary.json
+!novels/*/state/GLOSSARY.md
+!novels/*/state/config.json
+!novels/*/state/chapter_index.json
+
+# EPUB files (large binaries)
+*.epub
+
+# epub_converter I/O directories (created on demand by main.py)
+/converted_books/
+/input_books/
+/markdown_chapters/
+
+# Claude Code local settings (machine-specific)
+.claude/settings.local.json
+
+# Dashboard build output
+dashboard/dist/
+
+# Docs notes
+/docs
+
+# opencode config (machine-specific)
+.opencode/
+
+# pytest cache
+.pytest_cache/
+
+# Node (root + extension)
+node_modules/
+extension-v2/node_modules/
+extension-v2/dist/

@@ -1,0 +1,152 @@
+import type { BatchCache } from './cache';
+import { runGate } from './gate';
+import type { LlmUsage } from './llm';
+import type { GlossaryArm } from './prompts';
+import { runChapter, type RunLog, type RunRecord } from './runs';
+import { segment, type CutFn } from './segment';
+import type { GlossaryService } from './service';
+import { DEFAULT_TOP_K, rankCandidates, type Candidate, type IdfTable } from './tfidf';
+import type { Term } from './terms';
+
+export interface ChapterInput {
+  novelId: string;
+  /** Stable id for "already mined" tracking (chapter URL, GuoFeng chapter id). */
+  chapterKey: string;
+  /** Chapter number when known; stored on terms the chapter adds. */
+  chapterNumber: number | null;
+  chapterTitle: string;
+  paragraphs: string[];
+}
+
+export interface LoopDeps {
+  glossary: GlossaryService;
+  log: RunLog;
+  /** Omit to disable caching (benchmark runs). */
+  cache?: BatchCache;
+  apiKey: string;
+  model: string;
+  /** Ready jieba-wasm cut function (see segment.ts). */
+  cut: CutFn;
+  idf: IdfTable;
+  batchSize?: number | 'chapter';
+  topK?: number;
+  now?: () => string;
+  newRunId?: () => string;
+}
+
+export interface MiningOutcome {
+  candidates: Candidate[];
+  added: Term[];
+  /** Kept by the gate but already in the glossary or otherwise skipped on save. */
+  keptCount: number;
+  warnings: string[];
+  /** null when no gate call was made (no new candidates). */
+  usage: LlmUsage | null;
+}
+
+export interface ChapterOutcome {
+  run: RunRecord;
+  texts: string[];
+  /** null when the chapter had been mined before (or mining was off). */
+  mining: MiningOutcome | null;
+  /** Terms injected into this chapter's prompts, first-seen order. */
+  injected: Term[];
+  /** Translation usage only; gate usage is in mining.usage (reported separately, Ch. 3). */
+  usage: LlmUsage;
+  translateCalls: number;
+}
+
+/**
+ * The per-chapter matched-glossary loop (Ch. 3, Fig. loop). Mining first:
+ * TF-IDF ranks the chapter's candidates not yet in the glossary, the gate
+ * keeps or discards them, and kept terms are saved at once. Translation
+ * follows with the updated glossary. A chapter is mined once; translating it
+ * again skips the gate. Experiment A runs translation only (mine: false)
+ * against its frozen inventory.
+ */
+export async function processChapter(
+  deps: LoopDeps,
+  input: ChapterInput,
+  opts: {
+    arm?: GlossaryArm;
+    mine?: boolean;
+    /** Progress hook for UI banners; never affects the result. */
+    onStage?: (stage: 'mining' | 'translating') => void;
+  } = {},
+): Promise<ChapterOutcome> {
+  const arm = opts.arm ?? 'matched';
+  const runId = deps.newRunId?.() ?? crypto.randomUUID();
+  let mining: MiningOutcome | null = null;
+
+  if (
+    (opts.mine ?? true) &&
+    !(await deps.glossary.isChapterMined(input.novelId, input.chapterKey))
+  ) {
+    opts.onStage?.('mining');
+    const known = new Set((await deps.glossary.listTerms(input.novelId)).map((t) => t.zh));
+    const chapterText = input.paragraphs.join('\n');
+    const candidates = rankCandidates(segment(chapterText, deps.cut), deps.idf, {
+      topK: deps.topK ?? DEFAULT_TOP_K,
+      exclude: known,
+    });
+    mining = { candidates, added: [], keptCount: 0, warnings: [], usage: null };
+    if (candidates.length > 0) {
+      const gate = await runGate({
+        apiKey: deps.apiKey,
+        model: deps.model,
+        chapterText,
+        candidates: candidates.map((c) => c.zh),
+      });
+      // Log the paid gate call before anything else can fail.
+      await deps.log.putCall({
+        runId,
+        kind: 'gate',
+        batchIdx: null,
+        injectedIds: [],
+        inTokens: gate.usage.inTokens,
+        outTokens: gate.usage.outTokens,
+        latencyMs: gate.latencyMs,
+        cached: false,
+        note: `${candidates.length} candidates, ${gate.kept.length} kept${gate.warnings.length ? `; ${gate.warnings.join('; ').slice(0, 300)}` : ''}`,
+      });
+      mining.added = await deps.glossary.addKeptTerms(
+        input.novelId,
+        gate.kept,
+        input.chapterNumber,
+      );
+      mining.keptCount = gate.kept.length;
+      mining.warnings = gate.warnings;
+      mining.usage = gate.usage;
+    }
+    await deps.glossary.markChapterMined(input.novelId, input.chapterKey);
+  }
+
+  opts.onStage?.('translating');
+  const terms = await deps.glossary.listTerms(input.novelId);
+  const r = await runChapter({
+    glossary: deps.glossary,
+    log: deps.log,
+    ...(deps.cache ? { cache: deps.cache } : {}),
+    apiKey: deps.apiKey,
+    model: deps.model,
+    novelId: input.novelId,
+    arm,
+    chapterTitle: input.chapterTitle,
+    chapterKey: input.chapterKey,
+    chapterNumber: input.chapterNumber,
+    paragraphs: input.paragraphs,
+    terms,
+    ...(deps.batchSize !== undefined ? { batchSize: deps.batchSize } : {}),
+    ...(deps.now ? { now: deps.now } : {}),
+    newRunId: () => runId,
+  });
+  const byId = new Map(terms.map((t) => [t.id, t]));
+  return {
+    run: r.run,
+    texts: r.texts,
+    mining,
+    injected: r.injectedIds.map((id) => byId.get(id)).filter((t): t is Term => !!t),
+    usage: r.usage,
+    translateCalls: r.calls,
+  };
+}

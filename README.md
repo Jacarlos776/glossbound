@@ -58,8 +58,11 @@ select `apps/extension/.output/chrome-mv3`.
 ### Set up
 
 1. Open the extension popup → gear icon.
-2. Paste an API key. TODO: list providers once decided (Gemini today; OpenAI-compatible
-   endpoints such as OpenRouter or a local Ollama are planned).
+2. Pick a translation service, paste its API key and choose a model (**Load models** lists
+   them). Supported: Google Gemini (free key from Google AI Studio), OpenAI, OpenRouter,
+   DeepSeek, Ollama on your own computer, or any other OpenAI-compatible server.
+   For Ollama, start it with `OLLAMA_ORIGINS=chrome-extension://*` so the extension may
+   call it. Chrome asks once for permission to reach a service's server.
 3. Open a chapter on a supported site and click **Translate chapter**.
 
 ---
@@ -112,7 +115,7 @@ Commits follow Conventional Commits (enforced by commitlint).
 
 Things the extension needs to be something people use every day. TODO: trim/reorder.
 
-- [ ] Provider choice and model picker (Gemini, OpenAI-compatible, Ollama)
+- [x] Provider choice and model picker (Gemini, OpenAI-compatible, Ollama)
 - [x] Edit, delete and add glossary terms by hand; import/export glossary JSON
 - [ ] Cultural notes: highlight references English readers may miss (996, 内卷, idioms,
       history) with a short explanation on hover; can be turned off in Settings

@@ -4,6 +4,7 @@ export * from './llm';
 export * from './terms';
 export * from './backend';
 export * from './service';
+export * from './glossary-io';
 export * from './segment';
 export * from './tfidf';
 export * from './gate';

@@ -12,6 +12,16 @@ import {
   type TermInput,
 } from './terms';
 
+export type MergeMode = 'keep-mine' | 'use-file';
+
+export interface MergeResult {
+  added: number;
+  updated: number;
+  unchanged: number;
+  /** Rows that were invalid or repeated a Chinese term earlier in the input. */
+  skipped: number;
+}
+
 export interface TermFilter {
   /** Matches zh (verbatim) or en (case-insensitive). */
   search?: string;
@@ -233,6 +243,74 @@ export class GlossaryService {
     novel.glossaryVersion += 1;
     await this.backend.putNovel(novel);
     return doomed.length;
+  }
+
+  /**
+   * Merge many terms at once (glossary import). Terms are matched by their
+   * Chinese text. 'keep-mine' only adds terms the glossary lacks;
+   * 'use-file' also overwrites the English and category of existing ones.
+   * Blocked text from the file is blocked here too unless the result
+   * contains that term. Invalid rows are counted in `skipped`, not thrown.
+   */
+  async mergeTerms(
+    novelId: string,
+    inputs: TermInput[],
+    opts: { mode: MergeMode; blocked?: string[] },
+  ): Promise<MergeResult> {
+    const novel = await this.requireNovel(novelId);
+    const byZh = new Map((await this.backend.listTerms(novelId)).map((t) => [t.zh, t]));
+    const ts = this.now();
+    const result: MergeResult = { added: 0, updated: 0, unchanged: 0, skipped: 0 };
+    const writes: Term[] = [];
+    const seen = new Set<string>();
+    for (const raw of inputs) {
+      let clean: TermInput;
+      try {
+        clean = checkTermInput(raw);
+      } catch {
+        result.skipped++;
+        continue;
+      }
+      if (seen.has(clean.zh)) {
+        result.skipped++;
+        continue;
+      }
+      seen.add(clean.zh);
+      const existing = byZh.get(clean.zh);
+      if (!existing) {
+        const term: Term = {
+          id: this.newId(),
+          novelId,
+          ...clean,
+          addedAtChapter: null,
+          createdAt: ts,
+          source: 'user',
+          updatedAt: ts,
+        };
+        writes.push(term);
+        byZh.set(term.zh, term);
+        result.added++;
+      } else if (
+        opts.mode === 'use-file' &&
+        (existing.en !== clean.en || existing.category !== clean.category)
+      ) {
+        writes.push({ ...existing, en: clean.en, category: clean.category, updatedAt: ts });
+        result.updated++;
+      } else {
+        result.unchanged++;
+      }
+    }
+    const blocked = new Set([...(novel.blocked ?? []), ...(opts.blocked ?? [])]);
+    for (const zh of byZh.keys()) blocked.delete(zh);
+    const before = new Set(novel.blocked ?? []);
+    const blockedChanged =
+      blocked.size !== before.size || [...blocked].some((zh) => !before.has(zh));
+    if (writes.length === 0 && !blockedChanged) return result;
+    if (writes.length) await this.backend.putTerms(writes);
+    novel.blocked = [...blocked];
+    if (writes.length) novel.glossaryVersion += 1;
+    await this.backend.putNovel(novel);
+    return result;
   }
 
   /** Let the term search find this Chinese text again. */

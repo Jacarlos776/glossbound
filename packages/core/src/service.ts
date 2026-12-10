@@ -3,11 +3,13 @@ import {
   NotFoundError,
   ValidationError,
   isGlossaryEligible,
+  isTermCategory,
   slugify,
   type KeptTerm,
   type Novel,
   type Term,
   type TermCategory,
+  type TermInput,
 } from './terms';
 
 export interface TermFilter {
@@ -17,9 +19,10 @@ export interface TermFilter {
 }
 
 /**
- * Glossary logic shared by every target. Terms are append-only: the gate
- * adds them, nothing edits or approves them (D39, D74). Experiment
- * inventories are edited as JSON files in the harness, not here.
+ * Glossary logic shared by every target. The term search adds terms
+ * (addKeptTerms) and never changes an existing one; the reader can add,
+ * edit and delete them. Deleting blocks the Chinese text so the term
+ * search skips it from then on.
  */
 export class GlossaryService {
   constructor(
@@ -44,6 +47,7 @@ export class GlossaryService {
   async requireNovel(id: string): Promise<Novel> {
     const novel = await this.backend.getNovel(id);
     if (!novel) throw new NotFoundError(`Novel not found: ${id}`);
+    novel.blocked ??= [];
     return novel;
   }
 
@@ -69,6 +73,7 @@ export class GlossaryService {
       ...(opts.titleEn?.trim() ? { titleEn: opts.titleEn.trim() } : {}),
       glossaryVersion: 1,
       minedChapters: [],
+      blocked: [],
       createdAt: this.now(),
     };
     await this.backend.putNovel(novel);
@@ -132,6 +137,8 @@ export class GlossaryService {
   ): Promise<Term[]> {
     const novel = await this.requireNovel(novelId);
     const known = new Set((await this.backend.listTerms(novelId)).map((t) => t.zh));
+    // Deleted by the reader: never re-added by the term search.
+    for (const zh of novel.blocked ?? []) known.add(zh);
     const ts = this.now();
     const added: Term[] = [];
     for (const k of kept) {
@@ -147,6 +154,7 @@ export class GlossaryService {
         category: k.category,
         addedAtChapter,
         createdAt: ts,
+        source: 'search',
       });
     }
     if (added.length === 0) return [];
@@ -155,4 +163,95 @@ export class GlossaryService {
     await this.backend.putNovel(novel);
     return added;
   }
+
+  // ─── Reader edits ──────────────────────────────────────────
+
+  /** Chinese text the term search will not add again. */
+  async listBlocked(novelId: string): Promise<string[]> {
+    return [...((await this.requireNovel(novelId)).blocked ?? [])];
+  }
+
+  /**
+   * Add a term by hand. Unblocks its Chinese text if it had been deleted.
+   * Throws ValidationError for a bad or duplicate term.
+   */
+  async addTerm(novelId: string, input: TermInput): Promise<Term> {
+    const novel = await this.requireNovel(novelId);
+    const terms = await this.backend.listTerms(novelId);
+    const clean = checkTermInput(input);
+    if (terms.some((t) => t.zh === clean.zh))
+      throw new ValidationError(`${clean.zh} is already in the glossary.`);
+    const ts = this.now();
+    const term: Term = {
+      id: this.newId(),
+      novelId,
+      ...clean,
+      addedAtChapter: null,
+      createdAt: ts,
+      source: 'user',
+      updatedAt: ts,
+    };
+    await this.backend.putTerms([term]);
+    novel.blocked = (novel.blocked ?? []).filter((zh) => zh !== clean.zh);
+    novel.glossaryVersion += 1;
+    await this.backend.putNovel(novel);
+    return term;
+  }
+
+  /**
+   * Change a term's Chinese, English or category. A changed Chinese text
+   * blocks the old one, so the term search does not bring back the
+   * mis-cut version (面麻站 fixed to 面麻 keeps 面麻站 out).
+   */
+  async updateTerm(novelId: string, termId: string, patch: Partial<TermInput>): Promise<Term> {
+    const novel = await this.requireNovel(novelId);
+    const terms = await this.backend.listTerms(novelId);
+    const term = terms.find((t) => t.id === termId);
+    if (!term) throw new NotFoundError(`Term not found: ${termId}`);
+    const clean = checkTermInput({ ...term, ...patch });
+    if (clean.zh !== term.zh && terms.some((t) => t.id !== termId && t.zh === clean.zh))
+      throw new ValidationError(`${clean.zh} is already in the glossary.`);
+    const updated: Term = { ...term, ...clean, updatedAt: this.now() };
+    await this.backend.putTerms([updated]);
+    const blocked = new Set(novel.blocked ?? []);
+    if (clean.zh !== term.zh) blocked.add(term.zh);
+    blocked.delete(clean.zh);
+    novel.blocked = [...blocked];
+    novel.glossaryVersion += 1;
+    await this.backend.putNovel(novel);
+    return updated;
+  }
+
+  /** Delete terms and block their Chinese text. Unknown ids are ignored. Returns the number deleted. */
+  async deleteTerms(novelId: string, termIds: string[]): Promise<number> {
+    const novel = await this.requireNovel(novelId);
+    const wanted = new Set(termIds);
+    const doomed = (await this.backend.listTerms(novelId)).filter((t) => wanted.has(t.id));
+    if (doomed.length === 0) return 0;
+    await this.backend.removeTerms(doomed.map((t) => t.id));
+    novel.blocked = [...new Set([...(novel.blocked ?? []), ...doomed.map((t) => t.zh)])];
+    novel.glossaryVersion += 1;
+    await this.backend.putNovel(novel);
+    return doomed.length;
+  }
+
+  /** Let the term search find this Chinese text again. */
+  async unblock(novelId: string, zh: string): Promise<void> {
+    const novel = await this.requireNovel(novelId);
+    const before = novel.blocked ?? [];
+    novel.blocked = before.filter((b) => b !== zh);
+    if (novel.blocked.length !== before.length) await this.backend.putNovel(novel);
+  }
+}
+
+/** Trim and validate a term the reader typed. Throws ValidationError. */
+export function checkTermInput(input: TermInput): TermInput {
+  const zh = (input.zh ?? '').trim();
+  const en = (input.en ?? '').trim();
+  if (!zh) throw new ValidationError('Enter the Chinese term.');
+  if (!isGlossaryEligible(zh))
+    throw new ValidationError('Chinese terms need at least two characters.');
+  if (!en) throw new ValidationError('Enter the English translation.');
+  if (!isTermCategory(input.category)) throw new ValidationError('Pick a category.');
+  return { zh, en, category: input.category };
 }

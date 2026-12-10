@@ -12,7 +12,16 @@ export interface GlossaryBackend {
   removeNovel(id: string): Promise<void>;
   listTerms(novelId: string): Promise<Term[]>;
   putTerms(terms: Term[]): Promise<void>;
+  removeTerms(ids: string[]): Promise<void>;
   removeTermsByNovel(novelId: string): Promise<void>;
+}
+
+function copyNovel(n: Novel): Novel {
+  return {
+    ...n,
+    minedChapters: [...n.minedChapters],
+    ...(n.blocked ? { blocked: [...n.blocked] } : {}),
+  };
 }
 
 /** Test + harness backend. Mirrors the Dexie adapter's contract. */
@@ -21,19 +30,16 @@ export class InMemoryBackend implements GlossaryBackend {
   private termsById = new Map<string, Term>();
 
   async listNovels(): Promise<Novel[]> {
-    return [...this.novelsById.values()].map((n) => ({
-      ...n,
-      minedChapters: [...n.minedChapters],
-    }));
+    return [...this.novelsById.values()].map(copyNovel);
   }
 
   async getNovel(id: string): Promise<Novel | undefined> {
     const n = this.novelsById.get(id);
-    return n ? { ...n, minedChapters: [...n.minedChapters] } : undefined;
+    return n ? copyNovel(n) : undefined;
   }
 
   async putNovel(novel: Novel): Promise<void> {
-    this.novelsById.set(novel.id, { ...novel, minedChapters: [...novel.minedChapters] });
+    this.novelsById.set(novel.id, copyNovel(novel));
   }
 
   async removeNovel(id: string): Promise<void> {
@@ -46,6 +52,10 @@ export class InMemoryBackend implements GlossaryBackend {
 
   async putTerms(terms: Term[]): Promise<void> {
     for (const t of terms) this.termsById.set(t.id, { ...t });
+  }
+
+  async removeTerms(ids: string[]): Promise<void> {
+    for (const id of ids) this.termsById.delete(id);
   }
 
   async removeTermsByNovel(novelId: string): Promise<void> {

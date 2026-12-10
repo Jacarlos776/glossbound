@@ -106,6 +106,10 @@ export class DexieBackend implements GlossaryBackend {
     await db.terms.bulkPut(terms);
   }
 
+  async removeTerms(ids: string[]): Promise<void> {
+    await db.terms.bulkDelete(ids);
+  }
+
   async removeTermsByNovel(novelId: string): Promise<void> {
     await db.terms.where('novelId').equals(novelId).delete();
   }

@@ -121,3 +121,90 @@ describe('listTerms filters (read-only glossary viewer)', () => {
     ]);
   });
 });
+
+describe('reader edits', () => {
+  async function withTerms() {
+    const svc = setup();
+    const novel = await svc.createNovel('火影');
+    await svc.addKeptTerms(
+      novel.id,
+      [
+        { zh: '面麻站', en: 'Menma Station', category: 'place' },
+        { zh: '木叶', en: 'Konoha', category: 'place' },
+      ],
+      3,
+    );
+    const [mis, leaf] = await svc.listTerms(novel.id);
+    return { svc, novelId: novel.id, mis: mis!, leaf: leaf! };
+  }
+
+  it('adds a term by hand, marked as the reader’s, and unblocks it', async () => {
+    const { svc, novelId, leaf } = await withTerms();
+    await svc.deleteTerms(novelId, [leaf.id]);
+    const t = await svc.addTerm(novelId, { zh: ' 木叶 ', en: ' Leaf Village ', category: 'place' });
+    expect(t).toMatchObject({
+      zh: '木叶',
+      en: 'Leaf Village',
+      source: 'user',
+      addedAtChapter: null,
+    });
+    expect(await svc.listBlocked(novelId)).toEqual([]);
+  });
+
+  it('rejects a duplicate, one-character or incomplete term', async () => {
+    const { svc, novelId } = await withTerms();
+    await expect(svc.addTerm(novelId, { zh: '木叶', en: 'x', category: 'place' })).rejects.toThrow(
+      ValidationError,
+    );
+    await expect(svc.addTerm(novelId, { zh: '叶', en: 'Leaf', category: 'place' })).rejects.toThrow(
+      /two characters/,
+    );
+    await expect(svc.addTerm(novelId, { zh: '鸣人', en: ' ', category: 'person' })).rejects.toThrow(
+      /English/,
+    );
+    await expect(
+      svc.addTerm(novelId, { zh: '鸣人', en: 'Naruto', category: 'hero' as never }),
+    ).rejects.toThrow(/category/);
+  });
+
+  it('edits a term, blocks a replaced Chinese text and bumps the version', async () => {
+    const { svc, novelId, mis } = await withTerms();
+    const before = (await svc.requireNovel(novelId)).glossaryVersion;
+    const t = await svc.updateTerm(novelId, mis.id, {
+      zh: '面麻',
+      en: 'Menma',
+      category: 'person',
+    });
+    expect(t).toMatchObject({ id: mis.id, zh: '面麻', en: 'Menma', category: 'person' });
+    expect(t.updatedAt).toBeDefined();
+    expect(await svc.listBlocked(novelId)).toEqual(['面麻站']);
+    expect((await svc.requireNovel(novelId)).glossaryVersion).toBe(before + 1);
+  });
+
+  it('refuses to edit into a duplicate or a missing term', async () => {
+    const { svc, novelId, mis } = await withTerms();
+    await expect(svc.updateTerm(novelId, mis.id, { zh: '木叶' })).rejects.toThrow(/already/);
+    await expect(svc.updateTerm(novelId, 'nope', { en: 'x' })).rejects.toThrow(NotFoundError);
+  });
+
+  it('deletes terms, blocks them, and the term search does not re-add them', async () => {
+    const { svc, novelId, mis, leaf } = await withTerms();
+    expect(await svc.deleteTerms(novelId, [mis.id, 'missing'])).toBe(1);
+    expect((await svc.listTerms(novelId)).map((t) => t.zh)).toEqual(['木叶']);
+    expect(await svc.listBlocked(novelId)).toEqual(['面麻站']);
+
+    const added = await svc.addKeptTerms(
+      novelId,
+      [
+        { zh: '面麻站', en: 'Menma Station', category: 'place' },
+        { zh: '宇智波', en: 'Uchiha', category: 'organization' },
+      ],
+      4,
+    );
+    expect(added.map((t) => t.zh)).toEqual(['宇智波']);
+    expect(await svc.deleteTerms(novelId, [])).toBe(0);
+    await svc.unblock(novelId, '面麻站');
+    expect(await svc.listBlocked(novelId)).toEqual([]);
+    expect(leaf.source).toBe('search');
+  });
+});

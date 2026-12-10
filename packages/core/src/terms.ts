@@ -1,7 +1,8 @@
 /**
- * Glossary data model. Terms enter only through TF-IDF + the LLM keep/discard
- * gate (Ch. 3; D39, D53, D74): a kept term is saved active immediately, and
- * nobody edits or approves terms in the extension.
+ * Glossary data model. Most terms come from the term search (TF-IDF + the
+ * LLM keep/discard gate) and are saved active immediately. The reader can
+ * also add, edit and delete terms; deleting blocks the Chinese text so the
+ * term search never adds it back.
  */
 
 /** The gate's category set (Appendix A.1). */
@@ -27,6 +28,19 @@ export interface Term {
    */
   addedAtChapter: number | null;
   createdAt: string;
+  /** Who made the term. Absent on terms saved before editing existed: treat as 'search'. */
+  source?: TermSource;
+  /** Set when the reader last edited the term. */
+  updatedAt?: string;
+}
+
+export type TermSource = 'search' | 'user';
+
+/** A term as the reader types it, or as a glossary file carries it. */
+export interface TermInput {
+  zh: string;
+  en: string;
+  category: TermCategory;
 }
 
 export interface Novel {
@@ -42,6 +56,11 @@ export interface Novel {
   glossaryVersion: number;
   /** Chapter keys already mined, so re-translating a chapter skips the gate. */
   minedChapters: string[];
+  /**
+   * Chinese text the reader deleted from the glossary. The term search skips
+   * it, so a deleted term never comes back on its own. Absent on older data.
+   */
+  blocked?: string[];
   createdAt: string;
 }
 

@@ -117,7 +117,7 @@ Things the extension needs to be something people use every day. TODO: trim/reor
 - [ ] Cultural notes: highlight references English readers may miss (996, 内卷, idioms,
       history) with a short explanation on hover; can be turned off in Settings
 - [ ] Streaming, so the first paragraphs show while the rest translate
-- [ ] Translation cache, so re-opening a chapter costs nothing
+- [x] Translation cache, so re-opening a chapter costs nothing
 - [ ] Auto-translate next chapter / translate on page load
 - [ ] More site rules (e.g. other Chinese raw sites)
 - [ ] Chrome Web Store listing

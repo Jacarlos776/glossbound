@@ -62,7 +62,21 @@ export default function App() {
   }
   if (view === 'glossary' && state?.status === 'ready' && state.novel) {
     return (
-      <GlossaryView novel={state.novel} lastRun={state.lastRun} onBack={() => setView('main')} />
+      <GlossaryView
+        novel={state.novel}
+        lastRun={state.lastRun}
+        onOpenTab={() => {
+          const id = state.novel!.id;
+          void chrome.tabs.create({
+            url: chrome.runtime.getURL(`/glossary.html?novel=${encodeURIComponent(id)}`),
+          });
+        }}
+        onBack={() => {
+          setView('main');
+          // Edits change the term count on the main view.
+          if (tabId !== null) void refresh(tabId);
+        }}
+      />
     );
   }
   return (

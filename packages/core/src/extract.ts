@@ -175,6 +175,7 @@ export async function extractRenderings(params: {
     ...(params.endpoint ? { endpoint: params.endpoint } : {}),
     prompt,
     temperature: EXTRACT_TEMPERATURE,
+    step: 'extract',
   });
   return {
     ...parseExtractResponse(r.json, params.items, slots),

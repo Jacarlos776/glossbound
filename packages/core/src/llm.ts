@@ -11,10 +11,13 @@
 
 import { generateJsonOpenAi } from './openai-compat';
 import {
+  emitLlmTrace,
   LlmFormatError,
   LlmHttpError,
   parseModelJson,
+  fetchFailure,
   type JsonCallResult,
+  type LlmStep,
   type LlmUsage,
 } from './llm-types';
 
@@ -63,6 +66,8 @@ export interface GenerateJsonParams {
   temperature: number;
   timeoutMs?: number;
   endpoint?: LlmEndpoint;
+  /** Which step is calling, for the debug log. */
+  step?: LlmStep;
 }
 
 /** Whether calls to this endpoint need a key (local servers usually don't). */
@@ -70,12 +75,51 @@ export function endpointNeedsKey(endpoint: LlmEndpoint | undefined): boolean {
   return !endpoint || endpoint.kind === 'gemini';
 }
 
+let nextCallId = 0;
+
 export async function generateJson(params: GenerateJsonParams): Promise<JsonCallResult> {
   const endpoint = params.endpoint ?? GEMINI_ENDPOINT;
-  if (endpoint.kind === 'openai') {
-    return generateJsonOpenAi({ ...params, baseUrl: endpoint.baseUrl, name: endpoint.name });
+  const base = {
+    callId: `${Date.now().toString(36)}-${++nextCallId}`,
+    step: params.step ?? null,
+    provider: endpoint.kind === 'openai' ? endpoint.name : 'Google Gemini',
+    model: params.model,
+  };
+  const at = () => new Date().toISOString();
+  const started = Date.now();
+  emitLlmTrace({ ...base, at: at(), phase: 'start', promptChars: params.prompt.length });
+  try {
+    const r =
+      endpoint.kind === 'openai'
+        ? await generateJsonOpenAi({
+            ...params,
+            baseUrl: endpoint.baseUrl,
+            name: endpoint.name,
+            onRetry: (message) => emitLlmTrace({ ...base, at: at(), phase: 'retry', message }),
+          })
+        : await generateJsonGemini(params);
+    emitLlmTrace({
+      ...base,
+      at: at(),
+      phase: 'ok',
+      latencyMs: r.latencyMs,
+      raw: r.raw.slice(0, 4000),
+      finishReason: r.finishReason,
+      usage: r.usage,
+    });
+    return r;
+  } catch (err) {
+    emitLlmTrace({
+      ...base,
+      at: at(),
+      phase: 'error',
+      latencyMs: Date.now() - started,
+      message: (err as Error).message,
+      ...(err instanceof LlmHttpError ? { status: err.status, raw: err.body.slice(0, 4000) } : {}),
+      ...(err instanceof LlmFormatError ? { raw: err.raw.slice(0, 4000), usage: err.usage } : {}),
+    });
+    throw err;
   }
-  return generateJsonGemini(params);
 }
 
 async function generateJsonGemini(params: GenerateJsonParams): Promise<JsonCallResult> {
@@ -94,7 +138,7 @@ async function generateJsonGemini(params: GenerateJsonParams): Promise<JsonCallR
       signal: AbortSignal.timeout(params.timeoutMs ?? 300_000),
     });
   } catch (err) {
-    throw new Error(`Network error: ${(err as Error).message}`);
+    throw fetchFailure(err, 'Google Gemini', params.timeoutMs ?? 300_000);
   }
   const latencyMs = Date.now() - started;
   if (!res.ok) {

@@ -26,6 +26,8 @@ export async function translateTitle(params: {
     ...params,
     prompt: buildTitlePrompt(params.title),
     temperature: 0.3,
+    step: 'title',
+    timeoutMs: 60_000,
   });
   const t = (r.json as { title?: unknown } | null)?.title;
   return {

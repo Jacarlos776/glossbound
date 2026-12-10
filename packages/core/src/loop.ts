@@ -1,6 +1,6 @@
 import type { BatchCache } from './cache';
-import { runGate, type GateResult } from './gate';
-import { LlmFormatError, type LlmEndpoint, type LlmUsage } from './llm';
+import { GATE_TIMEOUT_MS, runGate, type GateResult } from './gate';
+import { LlmFormatError, LlmTimeoutError, type LlmEndpoint, type LlmUsage } from './llm';
 import type { GlossaryArm } from './prompts';
 import { runChapter, type BatchSize, type RunLog, type RunRecord } from './runs';
 import { segment, type CutFn } from './segment';
@@ -112,16 +112,17 @@ export async function processChapter(
           candidates: candidates.map((c) => c.zh),
         });
       } catch (err) {
-        // An unreadable gate reply should not block reading the chapter:
-        // log it, leave the chapter unmined, and translate anyway.
-        if (!(err instanceof LlmFormatError)) throw err;
+        // An unreadable or very late gate reply should not block reading the
+        // chapter: log it, leave the chapter unmined, and translate anyway.
+        if (!(err instanceof LlmFormatError) && !(err instanceof LlmTimeoutError)) throw err;
+        const format = err instanceof LlmFormatError ? err : null;
         gate = {
           kept: [],
           discarded: [],
           warnings: [err.message.slice(0, 200)],
           answered: false,
-          usage: err.usage,
-          latencyMs: err.latencyMs,
+          usage: format?.usage ?? { inTokens: null, outTokens: null },
+          latencyMs: format?.latencyMs ?? GATE_TIMEOUT_MS,
         };
       }
       // Log the paid gate call before anything else can fail.

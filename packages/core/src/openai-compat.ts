@@ -7,11 +7,14 @@ import {
   LlmFormatError,
   LlmHttpError,
   parseModelJson,
+  fetchFailure,
   type JsonCallResult,
   type LlmUsage,
 } from './llm-types';
 
 interface ChatResponse {
+  /** OpenRouter can answer 200 with an error when the upstream model fails. */
+  error?: { message?: string; code?: number | string };
   choices?: Array<{ message?: { content?: string | null }; finish_reason?: string | null }>;
   usage?: { prompt_tokens?: number; completion_tokens?: number };
 }
@@ -41,6 +44,9 @@ export function unsupportedOption(body: string): 'response_format' | 'temperatur
   return null;
 }
 
+/** Whole chapters on slow models can take minutes; past this, report it. */
+const DEFAULT_TIMEOUT_MS = 300_000;
+
 function authHeaders(apiKey: string): Record<string, string> {
   return apiKey ? { Authorization: `Bearer ${apiKey}` } : {};
 }
@@ -54,7 +60,10 @@ export async function generateJsonOpenAi(params: {
   prompt: string;
   temperature: number;
   timeoutMs?: number;
+  /** Told when a refused option is dropped and the call sent again. */
+  onRetry?: (message: string) => void;
 }): Promise<JsonCallResult> {
+  const timeoutMs = params.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const url = `${trimBaseUrl(params.baseUrl)}/chat/completions`;
   const body: Record<string, unknown> = {
     model: params.model,
@@ -70,10 +79,10 @@ export async function generateJsonOpenAi(params: {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...authHeaders(params.apiKey) },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(params.timeoutMs ?? 300_000),
+        signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (err) {
-      throw new Error(`Could not reach ${params.name}: ${(err as Error).message}`);
+      throw fetchFailure(err, params.name, timeoutMs);
     }
     if (res.ok) break;
     const text = await res.text().catch(() => '');
@@ -81,6 +90,7 @@ export async function generateJsonOpenAi(params: {
     const drop = res.status === 400 && attempt < 2 ? unsupportedOption(text) : null;
     if (drop && drop in body) {
       delete body[drop];
+      params.onRetry?.(`${params.name} refused ${drop} (HTTP 400); sending again without it.`);
       continue;
     }
     throw new LlmHttpError(
@@ -92,14 +102,39 @@ export async function generateJsonOpenAi(params: {
     );
   }
   const latencyMs = Date.now() - started;
-  const outer = (await res.json()) as ChatResponse;
+  const text = await res.text();
+  let outer: ChatResponse;
+  try {
+    outer = JSON.parse(text) as ChatResponse;
+  } catch {
+    throw new LlmHttpError(
+      `${params.name} sent a reply that is not JSON.`,
+      res.status,
+      text,
+      null,
+      false,
+    );
+  }
+  if (outer.error) {
+    const code = Number(outer.error.code) || 502;
+    throw new LlmHttpError(
+      `${params.name} error ${code}: ${outer.error.message ?? 'unknown error'}`,
+      code,
+      text,
+      null,
+      false,
+    );
+  }
   const usage: LlmUsage = {
     inTokens: outer.usage?.prompt_tokens ?? null,
     outTokens: outer.usage?.completion_tokens ?? null,
   };
   const choice = outer.choices?.[0];
   const raw = choice?.message?.content ?? '';
-  if (!raw) throw new LlmFormatError('Empty response from model.', usage, latencyMs);
+  if (!raw) {
+    const why = choice?.finish_reason ? ` (finish reason: ${choice.finish_reason})` : '';
+    throw new LlmFormatError(`Empty response from model${why}.`, usage, latencyMs, text);
+  }
   return {
     json: parseModelJson(raw, usage, latencyMs),
     raw,

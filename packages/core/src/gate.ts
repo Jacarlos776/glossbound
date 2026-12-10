@@ -137,6 +137,9 @@ export interface GateResult extends GateDecision {
   latencyMs: number;
 }
 
+/** Longest wait for a term-search reply. */
+export const GATE_TIMEOUT_MS = 120_000;
+
 export async function runGate(params: {
   apiKey: string;
   model: string;
@@ -150,6 +153,9 @@ export async function runGate(params: {
     ...(params.endpoint ? { endpoint: params.endpoint } : {}),
     prompt: buildGatePrompt(params.chapterText, params.candidates),
     temperature: GATE_TEMPERATURE,
+    step: 'gate',
+    // The reply is a short list; a model this slow is stuck, not working.
+    timeoutMs: GATE_TIMEOUT_MS,
   });
   return {
     ...parseGateResponse(r.json, params.candidates, params.chapterText),

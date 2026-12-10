@@ -168,6 +168,37 @@ describe('processChapter', () => {
     expect(await glossary.isChapterMined(novelId, 'c1')).toBe(false);
   });
 
+  it('translates anyway when the gate times out', async () => {
+    const prompts: string[] = [];
+    stubGeminiGate('', prompts);
+    const answer = globalThis.fetch;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init: RequestInit) => {
+        const prompt = JSON.parse(init.body as string).contents[0].parts[0].text as string;
+        if (prompt.startsWith('You are building a terminology glossary')) {
+          throw new DOMException('The operation timed out.', 'TimeoutError');
+        }
+        return answer(url, init);
+      }),
+    );
+    const { glossary, log, deps, novelId } = await setup({ batchSize: 'chapter' });
+    const out = await processChapter(deps, {
+      novelId,
+      chapterKey: 'c1',
+      chapterNumber: 1,
+      chapterTitle: '',
+      paragraphs: CH1,
+    });
+
+    expect(out.texts).toHaveLength(3);
+    expect(out.mining!.complete).toBe(false);
+    expect(out.mining!.warnings[0]).toMatch(/did not answer within 120 seconds/);
+    expect(await glossary.isChapterMined(novelId, 'c1')).toBe(false);
+    const gateCall = (await log.listCalls(out.run.runId)).find((c) => c.kind === 'gate');
+    expect(gateCall?.note).toMatch(/unusable reply/);
+  });
+
   it('never offers deleted terms to the gate', async () => {
     const prompts: string[] = [];
     stubGemini(prompts);

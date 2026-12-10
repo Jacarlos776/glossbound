@@ -36,9 +36,66 @@ export class LlmFormatError extends Error {
     message: string,
     readonly usage: LlmUsage,
     readonly latencyMs: number,
+    /** The model's full reply, for the debug log. */
+    readonly raw: string = '',
   ) {
     super(message);
   }
+}
+
+/** Which pipeline step made a call (for the debug log). */
+export type LlmStep = 'gate' | 'translate' | 'title' | 'extract';
+
+/** One moment in one LLM call, for the debug log. */
+export interface LlmTraceEvent {
+  at: string;
+  /** Same for every event of one call. */
+  callId: string;
+  phase: 'start' | 'retry' | 'ok' | 'error';
+  step: LlmStep | null;
+  provider: string;
+  model: string;
+  promptChars?: number;
+  latencyMs?: number;
+  /** HTTP status of a failed call. */
+  status?: number;
+  message?: string;
+  /** Start of the model's reply (ok) or of the error body (error). */
+  raw?: string;
+  finishReason?: string | null;
+  usage?: LlmUsage;
+}
+
+let tracer: ((e: LlmTraceEvent) => void) | null = null;
+
+/** Receive every LLM call event (the extension's debug mode); null stops it. */
+export function setLlmTracer(fn: ((e: LlmTraceEvent) => void) | null): void {
+  tracer = fn;
+}
+
+export function emitLlmTrace(e: LlmTraceEvent): void {
+  try {
+    tracer?.(e);
+  } catch {
+    /* a broken debug log must never break translation */
+  }
+}
+
+/** The provider did not answer in time. */
+export class LlmTimeoutError extends Error {}
+
+/**
+ * Turn a failed fetch into the error to throw: a timeout becomes an
+ * LlmTimeoutError that says how long it waited, anything else a network error.
+ */
+export function fetchFailure(err: unknown, name: string, timeoutMs: number): Error {
+  const e = err as { name?: string; message?: string };
+  if (e?.name === 'TimeoutError' || e?.name === 'AbortError') {
+    return new LlmTimeoutError(
+      `${name} did not answer within ${Math.round(timeoutMs / 1000)} seconds.`,
+    );
+  }
+  return new Error(`Could not reach ${name}: ${e?.message ?? String(err)}`);
 }
 
 /**
@@ -65,5 +122,6 @@ export function parseModelJson(raw: string, usage: LlmUsage, latencyMs: number):
     `Model did not return valid JSON: ${raw.slice(0, 200)}`,
     usage,
     latencyMs,
+    raw,
   );
 }

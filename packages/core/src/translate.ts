@@ -81,6 +81,7 @@ export async function translateBatch(params: {
       ...(params.endpoint ? { endpoint: params.endpoint } : {}),
       prompt: batch.prompt,
       temperature: TRANSLATE_TEMPERATURE,
+      step: 'translate',
     });
   } catch (err) {
     // Unparseable output is the same failure class as a wrong count: retry/bisect.

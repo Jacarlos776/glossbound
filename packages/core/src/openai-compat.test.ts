@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { generateJson, LlmFormatError, LlmHttpError } from './llm';
+import {
+  generateJson,
+  LlmFormatError,
+  LlmHttpError,
+  LlmTimeoutError,
+  setLlmTracer,
+  type LlmTraceEvent,
+} from './llm';
 import { listOpenAiModels, unsupportedOption } from './openai-compat';
 import {
   checkProviderSettings,
@@ -50,7 +57,10 @@ function chat(content: string) {
   };
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  setLlmTracer(null);
+});
 
 describe('OpenAI-compatible calls', () => {
   it('posts a chat completion in JSON mode and reads the reply', async () => {
@@ -130,6 +140,68 @@ describe('OpenAI-compatible calls', () => {
     await expect(
       generateJson({ apiKey: 'k', model: 'm', prompt: 'p', temperature: 0, endpoint }),
     ).rejects.toBeInstanceOf(LlmFormatError);
+  });
+
+  it('reports an error OpenRouter sends inside a 200 reply', async () => {
+    stubReplies([{ json: { error: { message: 'Provider returned error', code: 502 } } }]);
+    await expect(
+      generateJson({ apiKey: 'k', model: 'm', prompt: 'p', temperature: 0, endpoint }),
+    ).rejects.toMatchObject({ status: 502, message: 'Test error 502: Provider returned error' });
+  });
+
+  it('turns a timeout into LlmTimeoutError that says how long it waited', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new DOMException('The operation timed out.', 'TimeoutError');
+      }),
+    );
+    const err = await generateJson({
+      apiKey: 'k',
+      model: 'm',
+      prompt: 'p',
+      temperature: 0,
+      endpoint,
+      timeoutMs: 90_000,
+    }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(LlmTimeoutError);
+    expect((err as Error).message).toBe('Test did not answer within 90 seconds.');
+  });
+
+  it('traces each call for the debug log', async () => {
+    const events: LlmTraceEvent[] = [];
+    setLlmTracer((e) => events.push(e));
+    stubReplies([
+      { status: 400, text: 'response_format is not supported' },
+      { json: chat('{"ok": true}') },
+      { json: chat('not json at all') },
+    ]);
+    const call = { apiKey: 'k', model: 'm', prompt: 'abc', temperature: 0, endpoint };
+    await generateJson({ ...call, step: 'gate' });
+    await generateJson(call).catch(() => {});
+
+    expect(events.map((e) => e.phase)).toEqual(['start', 'retry', 'ok', 'start', 'error']);
+    expect(events[0]).toMatchObject({ step: 'gate', provider: 'Test', model: 'm', promptChars: 3 });
+    expect(events[1]!.message).toMatch(/refused response_format/);
+    expect(events[2]).toMatchObject({ raw: '{"ok": true}', usage: { inTokens: 12, outTokens: 5 } });
+    expect(events[4]).toMatchObject({ step: null, raw: 'not json at all' });
+    expect(events[3]!.callId).toBe(events[4]!.callId);
+    expect(events[0]!.callId).not.toBe(events[3]!.callId);
+  });
+
+  it('never lets a broken tracer break a call', async () => {
+    setLlmTracer(() => {
+      throw new Error('log full');
+    });
+    stubReplies([{ json: chat('{"ok": 1}') }]);
+    const r = await generateJson({
+      apiKey: 'k',
+      model: 'm',
+      prompt: 'p',
+      temperature: 0,
+      endpoint,
+    });
+    expect(r.json).toEqual({ ok: 1 });
   });
 
   it('names options only for errors that mention them', () => {

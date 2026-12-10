@@ -2,9 +2,11 @@ import init, { cut } from 'jieba-wasm/web';
 import {
   LlmHttpError,
   processChapter,
+  setLlmTracer,
   sumUsage,
   translateTitle,
   type IdfTable,
+  type LlmTraceEvent,
   type LlmUsage,
   type Novel,
 } from '@glossbound/core';
@@ -30,11 +32,21 @@ import type {
   TabState,
   TranslateResponse,
 } from '../lib/messages';
+import { appendDebug, type DebugEntry } from '../lib/debug-log';
 import type { ActiveLlm } from '../lib/llm-settings';
-import { batchSizeItem, getActiveLlm, runningTabsItem } from '../lib/settings';
+import {
+  batchSizeItem,
+  debugItem,
+  debugLogItem,
+  getActiveLlm,
+  runningTabsItem,
+} from '../lib/settings';
 
 // NOTE: defineBackground is a WXT auto-import (never import from 'wxt').
 export default defineBackground(() => {
+  setLlmTracer(onLlmEvent);
+  void debugItem.getValue().then((on) => (debugOn = on));
+  debugItem.watch((on) => (debugOn = on ?? false));
   chrome.runtime.onInstalled.addListener(() => {
     void deleteLegacyDatabase().catch(() => undefined);
   });
@@ -55,6 +67,28 @@ export default defineBackground(() => {
     return true;
   });
 });
+
+// ─── Debug mode ──────────────────────────────────────────────
+
+let debugOn = false;
+/** The call being waited on right now, for the banner. */
+let waitingFor: LlmTraceEvent | null = null;
+let debugWrites: Promise<void> = Promise.resolve();
+
+function recordDebug(entry: DebugEntry): void {
+  if (!debugOn) return;
+  console.debug('[Glossbound]', entry);
+  // One write at a time, so concurrent events never overwrite each other.
+  debugWrites = debugWrites
+    .then(async () => debugLogItem.setValue(appendDebug(await debugLogItem.getValue(), entry)))
+    .catch(() => undefined);
+}
+
+function onLlmEvent(e: LlmTraceEvent): void {
+  if (e.phase === 'start' || e.phase === 'retry') waitingFor = e;
+  else if (waitingFor?.callId === e.callId) waitingFor = null;
+  recordDebug(e);
+}
 
 // ─── Segmenter + IDF (lazy; the service worker may restart at any time) ──
 
@@ -249,6 +283,22 @@ async function translateTab(tabId: number): Promise<TranslateResponse> {
   if (running.includes(tabId)) throw new Error('This tab is already translating.');
   await runningTabsItem.setValue([...running, tabId]);
   let llm: ActiveLlm | null = null;
+  debugOn = await debugItem.getValue();
+  // The banner counts the seconds, so a slow model never looks frozen.
+  let stage = 'Preparing…';
+  let stageStart = Date.now();
+  const status = () => {
+    const s = Math.round((Date.now() - stageStart) / 1000);
+    const wait =
+      debugOn && waitingFor ? ` · waiting for ${waitingFor.model} (${waitingFor.provider})` : '';
+    return s >= 3 ? `${stage} ${s}s${wait}` : stage;
+  };
+  const setStage = (text: string) => {
+    stage = text;
+    stageStart = Date.now();
+    void banner(tabId, status());
+  };
+  const ticker = setInterval(() => void banner(tabId, status()), 1000);
   try {
     llm = await getActiveLlm();
     if (llm.missing) throw new Error(`${llm.missing} (Settings)`);
@@ -258,7 +308,7 @@ async function translateTab(tabId: number): Promise<TranslateResponse> {
     const novel = await resolveNovel(page);
     if (!novel) throw new Error('Choose which novel this page belongs to first.');
 
-    await banner(tabId, 'Preparing…');
+    setStage('Preparing…');
     const [idf, batchSize] = await Promise.all([ensureMiningAssets(), batchSizeItem.getValue()]);
     const runId = crypto.randomUUID();
     const extraUsage: LlmUsage[] = [];
@@ -310,13 +360,11 @@ async function translateTab(tabId: number): Promise<TranslateResponse> {
       },
       { novelId: novel.id, chapterKey, chapterNumber, chapterTitle: title, paragraphs },
       {
-        onStage: (stage) =>
-          void banner(
-            tabId,
-            stage === 'mining' ? 'Finding glossary terms…' : 'Translating chapter…',
-          ),
+        onStage: (s) =>
+          setStage(s === 'mining' ? 'Finding glossary terms…' : 'Translating chapter…'),
       },
     );
+    clearInterval(ticker);
 
     await sendToTab(tabId, {
       type: 'PAGE_RENDER',
@@ -352,10 +400,23 @@ async function translateTab(tabId: number): Promise<TranslateResponse> {
     await db.summaries.put(summary);
     return { ok: true, summary };
   } catch (err) {
+    clearInterval(ticker);
     const message = friendlyError(err, llm);
+    recordDebug({
+      at: new Date().toISOString(),
+      callId: `run-${Date.now()}`,
+      phase: 'error',
+      step: 'run',
+      // The reader's message, then the raw error and where it came from.
+      message: [...new Set([message, (err as Error).message, (err as Error).stack ?? ''])]
+        .filter(Boolean)
+        .join('\n'),
+    });
     await banner(tabId, `Translation failed: ${message.slice(0, 160)}`, true);
     throw new Error(message);
   } finally {
+    clearInterval(ticker);
+    waitingFor = null;
     await runningTabsItem.setValue((await runningTabsItem.getValue()).filter((t) => t !== tabId));
   }
 }

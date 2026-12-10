@@ -19,6 +19,7 @@ import {
   BAKED_API_KEY,
   BATCH_OPTIONS,
   batchSizeItem,
+  debugItem,
   providerItem,
   providersItem,
   type BatchSetting,
@@ -42,7 +43,7 @@ async function allowServer(id: ProviderId, settings: ProviderSettings): Promise<
   }
 }
 
-export default function SettingsView(props: { onBack: () => void }) {
+export default function SettingsView(props: { onBack: () => void; onOpenDebug: () => void }) {
   const [provider, setProvider] = useState<ProviderId>('gemini');
   const [saved, setSaved] = useState<SavedProviders>({});
   const [legacyKey, setLegacyKey] = useState('');
@@ -51,6 +52,7 @@ export default function SettingsView(props: { onBack: () => void }) {
   const [batch, setBatch] = useState<BatchSetting>(8);
   const [status, setStatus] = useState<Status>(null);
   const [busy, setBusy] = useState(false);
+  const [debug, setDebug] = useState(false);
 
   useEffect(() => {
     void Promise.all([
@@ -58,7 +60,9 @@ export default function SettingsView(props: { onBack: () => void }) {
       providersItem.getValue(),
       apiKeyItem.getValue(),
       batchSizeItem.getValue(),
-    ]).then(([id, s, legacy, b]) => {
+      debugItem.getValue(),
+    ]).then(([id, s, legacy, b, d]) => {
+      setDebug(d);
       setProvider(id);
       setSaved(s);
       setLegacyKey(legacy);
@@ -267,6 +271,27 @@ export default function SettingsView(props: { onBack: () => void }) {
           {MAX_BATCH_CHARS.toLocaleString()} characters.
           {provider === 'ollama' &&
             ' Local models with a small context window may need 8 or 16 paragraphs.'}
+        </div>
+      </div>
+
+      <div className="sec tight">
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={debug}
+            onChange={(e) => {
+              // Saved at once, and kept across extension reloads.
+              setDebug(e.target.checked);
+              void debugItem.setValue(e.target.checked);
+            }}
+          />
+          Debug mode
+        </label>
+        <div className="note">
+          Records every model call: how long it took, what came back and any error.{' '}
+          <button className="link" onClick={props.onOpenDebug}>
+            View debug log
+          </button>
         </div>
       </div>
 

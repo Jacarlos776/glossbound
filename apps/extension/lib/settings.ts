@@ -7,6 +7,7 @@ import {
   type ActiveLlm,
   type SavedProviders,
 } from './llm-settings';
+import type { DebugEntry } from './debug-log';
 
 /** Paragraphs per translation request, or the whole chapter in one request. */
 export type BatchSetting = BatchSize;
@@ -43,6 +44,12 @@ export async function getActiveLlm(): Promise<ActiveLlm> {
   const id = await providerItem.getValue();
   return activeLlm(id, await getProviderSettings(id));
 }
+
+/** Debug mode: record every model call and error. Kept across extension reloads. */
+export const debugItem = storage.defineItem<boolean>('local:debug', { defaultValue: false });
+export const debugLogItem = storage.defineItem<DebugEntry[]>('local:debugLog', {
+  defaultValue: [],
+});
 
 /** Popup reopened mid-run: which tabs are translating right now. */
 export const runningTabsItem = storage.defineItem<number[]>('session:runningTabs', {

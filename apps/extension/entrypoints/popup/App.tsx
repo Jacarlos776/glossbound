@@ -3,11 +3,12 @@ import { useCallback, useEffect, useState } from 'react';
 import type { StateResponse, TabState } from '../../lib/messages';
 
 import { withTimeout } from './async';
+import DebugView from './DebugView';
 import GlossaryView from './GlossaryView';
 import MainView from './MainView';
 import SettingsView from './SettingsView';
 
-export type View = 'main' | 'glossary' | 'settings';
+export type View = 'main' | 'glossary' | 'settings' | 'debug';
 
 /** Popup shell (design: figures/mockups/popup.html, glossary.html). */
 export default function App() {
@@ -50,9 +51,11 @@ export default function App() {
     return () => clearInterval(t);
   }, [tabId, state, refresh]);
 
+  if (view === 'debug') return <DebugView onBack={() => setView('settings')} />;
   if (view === 'settings') {
     return (
       <SettingsView
+        onOpenDebug={() => setView('debug')}
         onBack={() => {
           setView('main');
           if (tabId !== null) void refresh(tabId);

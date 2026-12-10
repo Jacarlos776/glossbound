@@ -406,3 +406,65 @@ html[data-layout='page'] .term-fields select {
 .label-row .link {
   font-size: 12px;
 }
+
+/* Settings: a checkbox with its label */
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* Debug log */
+.dbg {
+  border-top: 1px solid var(--row);
+  font-size: 12px;
+}
+.dbg summary {
+  display: flex;
+  gap: 8px;
+  padding: 7px 14px;
+  cursor: pointer;
+  list-style: none;
+}
+.dbg summary::-webkit-details-marker {
+  display: none;
+}
+.dbg summary:hover {
+  background: #f7f7f5;
+}
+.dbg-time {
+  color: var(--faint);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.dbg-error .dbg-what {
+  color: var(--danger);
+}
+.dbg-start .dbg-what,
+.dbg-retry .dbg-what {
+  color: var(--accent);
+}
+.dbg-event {
+  padding: 4px 14px 8px;
+  background: #fafaf8;
+}
+.dbg-head {
+  color: var(--muted);
+}
+.dbg pre {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 180px;
+  overflow: auto;
+  font-size: 11px;
+  background: #fff;
+  border: 1px solid var(--row);
+  border-radius: 4px;
+  padding: 6px;
+}
+.dbg-msg {
+  color: var(--danger);
+}

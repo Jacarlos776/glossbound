@@ -88,7 +88,11 @@ export async function processChapter(
     !(await deps.glossary.isChapterMined(input.novelId, input.chapterKey))
   ) {
     opts.onStage?.('mining');
-    const known = new Set((await deps.glossary.listTerms(input.novelId)).map((t) => t.zh));
+    // Terms already in the glossary, and text the reader deleted, are not candidates.
+    const known = new Set([
+      ...(await deps.glossary.listTerms(input.novelId)).map((t) => t.zh),
+      ...(await deps.glossary.listBlocked(input.novelId)),
+    ]);
     const chapterText = input.paragraphs.join('\n');
     const candidates = rankCandidates(segment(chapterText, deps.cut), deps.idf, {
       topK: deps.topK ?? DEFAULT_TOP_K,

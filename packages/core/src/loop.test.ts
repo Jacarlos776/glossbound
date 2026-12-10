@@ -168,6 +168,33 @@ describe('processChapter', () => {
     expect(await glossary.isChapterMined(novelId, 'c1')).toBe(false);
   });
 
+  it('never offers deleted terms to the gate', async () => {
+    const prompts: string[] = [];
+    stubGemini(prompts);
+    const { glossary, deps, novelId } = await setup({ batchSize: 'chapter' });
+    const first = await processChapter(deps, {
+      novelId,
+      chapterKey: 'c1',
+      chapterNumber: 1,
+      chapterTitle: '',
+      paragraphs: CH1,
+    });
+    const demon = first.mining!.added.find((t) => t.zh === '灾魔')!;
+    await glossary.deleteTerms(novelId, [demon.id]);
+
+    prompts.length = 0;
+    const next = await processChapter(deps, {
+      novelId,
+      chapterKey: 'c2',
+      chapterNumber: 2,
+      chapterTitle: '',
+      paragraphs: CH2,
+    });
+    expect(next.mining!.candidates.map((c) => c.zh)).not.toContain('灾魔');
+    expect((await glossary.listTerms(novelId)).map((t) => t.zh)).not.toContain('灾魔');
+    expect(prompts.at(-1)).not.toContain('Calamity Demon');
+  });
+
   it('skips the gate when re-translating a mined chapter and for known terms', async () => {
     const prompts: string[] = [];
     stubGemini(prompts);

@@ -1,4 +1,4 @@
-import { generateJson, type LlmUsage } from './llm';
+import { generateJson, type LlmEndpoint, type LlmUsage } from './llm';
 
 /**
  * Plain English title for a novel, asked once per novel by the extension
@@ -19,6 +19,7 @@ export function buildTitlePrompt(title: string): string {
 export async function translateTitle(params: {
   apiKey: string;
   model: string;
+  endpoint?: LlmEndpoint;
   title: string;
 }): Promise<{ title: string | null; usage: LlmUsage; latencyMs: number }> {
   const r = await generateJson({

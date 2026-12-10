@@ -1,5 +1,5 @@
 import { hashPrompt, type BatchCache } from './cache';
-import { LlmHttpError, type LlmUsage } from './llm';
+import { LlmHttpError, endpointNeedsKey, type LlmEndpoint, type LlmUsage } from './llm';
 import type { GlossaryArm } from './prompts';
 import type { GlossaryService } from './service';
 import { packBatches } from './text';
@@ -135,6 +135,8 @@ export async function runChapter(deps: {
   cache?: BatchCache;
   apiKey: string;
   model: string;
+  /** Where calls go; omitted means Gemini. */
+  endpoint?: LlmEndpoint;
   novelId: string;
   arm: GlossaryArm;
   chapterTitle: string;
@@ -151,7 +153,7 @@ export async function runChapter(deps: {
   newRunId?: () => string;
 }): Promise<RunChapterResult> {
   const { glossary, log, cache, apiKey, model, novelId, arm, paragraphs } = deps;
-  if (!apiKey) throw new Error('Enter an API key first.');
+  if (!apiKey && endpointNeedsKey(deps.endpoint)) throw new Error('Enter an API key first.');
   if (paragraphs.length === 0) throw new ValidationError('No paragraphs to translate.');
   const max = deps.maxParagraphs ?? MAX_RUN_PARAGRAPHS;
   if (paragraphs.length > max) {
@@ -216,7 +218,14 @@ export async function runChapter(deps: {
     let t: TranslateBatchResult | null = null;
     try {
       t = await translateWithRetry(
-        { apiKey, model, paragraphs: batchParas, arm, terms },
+        {
+          apiKey,
+          model,
+          ...(deps.endpoint ? { endpoint: deps.endpoint } : {}),
+          paragraphs: batchParas,
+          arm,
+          terms,
+        },
         (fail) => {
           calls++;
           if (fail.usage) usages.push(fail.usage);

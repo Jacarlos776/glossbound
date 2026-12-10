@@ -1,4 +1,4 @@
-import { generateJson, LlmFormatError, type LlmUsage } from './llm';
+import { generateJson, LlmFormatError, type LlmEndpoint, type LlmUsage } from './llm';
 import { findMatches } from './matcher';
 import { assemblePrompt, type GlossaryArm } from './prompts';
 import { ValidationError, type Term } from './terms';
@@ -67,6 +67,7 @@ export function parseTranslationResponse(json: unknown, expected: number): strin
 export async function translateBatch(params: {
   apiKey: string;
   model: string;
+  endpoint?: LlmEndpoint;
   paragraphs: string[];
   arm: GlossaryArm;
   terms: Term[];
@@ -77,6 +78,7 @@ export async function translateBatch(params: {
     r = await generateJson({
       apiKey: params.apiKey,
       model: params.model,
+      ...(params.endpoint ? { endpoint: params.endpoint } : {}),
       prompt: batch.prompt,
       temperature: TRANSLATE_TEMPERATURE,
     });

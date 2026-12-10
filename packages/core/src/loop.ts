@@ -1,6 +1,6 @@
 import type { BatchCache } from './cache';
 import { runGate, type GateResult } from './gate';
-import { LlmFormatError, type LlmUsage } from './llm';
+import { LlmFormatError, type LlmEndpoint, type LlmUsage } from './llm';
 import type { GlossaryArm } from './prompts';
 import { runChapter, type BatchSize, type RunLog, type RunRecord } from './runs';
 import { segment, type CutFn } from './segment';
@@ -25,6 +25,8 @@ export interface LoopDeps {
   cache?: BatchCache;
   apiKey: string;
   model: string;
+  /** Where calls go; omitted means Gemini. */
+  endpoint?: LlmEndpoint;
   /** Ready jieba-wasm cut function (see segment.ts). */
   cut: CutFn;
   idf: IdfTable;
@@ -105,6 +107,7 @@ export async function processChapter(
         gate = await runGate({
           apiKey: deps.apiKey,
           model: deps.model,
+          ...(deps.endpoint ? { endpoint: deps.endpoint } : {}),
           chapterText,
           candidates: candidates.map((c) => c.zh),
         });
@@ -157,6 +160,7 @@ export async function processChapter(
     ...(deps.cache ? { cache: deps.cache } : {}),
     apiKey: deps.apiKey,
     model: deps.model,
+    ...(deps.endpoint ? { endpoint: deps.endpoint } : {}),
     novelId: input.novelId,
     arm,
     chapterTitle: input.chapterTitle,

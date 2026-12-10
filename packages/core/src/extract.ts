@@ -1,4 +1,4 @@
-import { generateJson, type LlmUsage } from './llm';
+import { generateJson, type LlmEndpoint, type LlmUsage } from './llm';
 import { findOccurrences } from './matcher';
 import type { Term } from './terms';
 
@@ -162,6 +162,7 @@ export interface ExtractResult {
 export async function extractRenderings(params: {
   apiKey: string;
   model: string;
+  endpoint?: LlmEndpoint;
   items: ExtractItem[];
   terms: Term[];
 }): Promise<ExtractResult> {
@@ -171,6 +172,7 @@ export async function extractRenderings(params: {
   const r = await generateJson({
     apiKey: params.apiKey,
     model: params.model,
+    ...(params.endpoint ? { endpoint: params.endpoint } : {}),
     prompt,
     temperature: EXTRACT_TEMPERATURE,
   });

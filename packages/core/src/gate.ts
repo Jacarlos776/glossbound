@@ -1,4 +1,4 @@
-import { generateJson, type LlmUsage } from './llm';
+import { generateJson, type LlmEndpoint, type LlmUsage } from './llm';
 import { isGlossaryEligible, isTermCategory, type KeptTerm, type TermCategory } from './terms';
 
 /** Appendix A.1: keep/discard gate at temperature 0.2. */
@@ -140,12 +140,14 @@ export interface GateResult extends GateDecision {
 export async function runGate(params: {
   apiKey: string;
   model: string;
+  endpoint?: LlmEndpoint;
   chapterText: string;
   candidates: string[];
 }): Promise<GateResult> {
   const r = await generateJson({
     apiKey: params.apiKey,
     model: params.model,
+    ...(params.endpoint ? { endpoint: params.endpoint } : {}),
     prompt: buildGatePrompt(params.chapterText, params.candidates),
     temperature: GATE_TEMPERATURE,
   });

@@ -1,53 +1,33 @@
 /**
- * One Gemini generateContent caller for every LLM step (gate, translate,
- * extract, title). JSON output only. The key travels in the x-goog-api-key
- * header, never in the URL, so it cannot leak into logs or error text.
+ * One JSON caller for every LLM step (gate, translate, extract, title),
+ * sent to Gemini or an OpenAI-compatible server. The Gemini key travels in
+ * the x-goog-api-key header, never in the URL, so it cannot leak into logs
+ * or error text.
  *
  * Rate limiting is the caller's job: HTTP failures throw LlmHttpError with
  * the status and, for 429s, the server's retry delay and whether the daily
  * quota is the one exhausted.
  */
 
-export interface LlmUsage {
-  /** From API usageMetadata. null only when the API omits it; never estimated. */
-  inTokens: number | null;
-  outTokens: number | null;
-}
+import { generateJsonOpenAi } from './openai-compat';
+import {
+  LlmFormatError,
+  LlmHttpError,
+  parseModelJson,
+  type JsonCallResult,
+  type LlmUsage,
+} from './llm-types';
 
-export interface JsonCallResult {
-  json: unknown;
-  /** Raw model text (kept for error messages and audits). */
-  raw: string;
-  usage: LlmUsage;
-  latencyMs: number;
-  finishReason: string | null;
-}
-
-export class LlmHttpError extends Error {
-  constructor(
-    message: string,
-    readonly status: number,
-    readonly body: string,
-    readonly retryAfterMs: number | null,
-    readonly perDay: boolean,
-  ) {
-    super(message);
-  }
-}
+export * from './llm-types';
 
 /**
- * Model returned text that is not JSON. Distinct from HTTP failures so
- * callers can retry. Carries the call's usage: the tokens were still billed.
+ * Where LLM calls go. Gemini uses its own API; everything else speaks the
+ * OpenAI chat-completions API at `baseUrl`. Omitted means Gemini.
  */
-export class LlmFormatError extends Error {
-  constructor(
-    message: string,
-    readonly usage: LlmUsage,
-    readonly latencyMs: number,
-  ) {
-    super(message);
-  }
-}
+export type LlmEndpoint =
+  { kind: 'gemini' } | { kind: 'openai'; baseUrl: string; /** For error messages. */ name: string };
+
+export const GEMINI_ENDPOINT: LlmEndpoint = { kind: 'gemini' };
 
 export const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 
@@ -76,13 +56,29 @@ export function parseRateLimit(body: string): { retryAfterMs: number | null; per
   return { retryAfterMs, perDay };
 }
 
-export async function generateJson(params: {
+export interface GenerateJsonParams {
   apiKey: string;
   model: string;
   prompt: string;
   temperature: number;
   timeoutMs?: number;
-}): Promise<JsonCallResult> {
+  endpoint?: LlmEndpoint;
+}
+
+/** Whether calls to this endpoint need a key (local servers usually don't). */
+export function endpointNeedsKey(endpoint: LlmEndpoint | undefined): boolean {
+  return !endpoint || endpoint.kind === 'gemini';
+}
+
+export async function generateJson(params: GenerateJsonParams): Promise<JsonCallResult> {
+  const endpoint = params.endpoint ?? GEMINI_ENDPOINT;
+  if (endpoint.kind === 'openai') {
+    return generateJsonOpenAi({ ...params, baseUrl: endpoint.baseUrl, name: endpoint.name });
+  }
+  return generateJsonGemini(params);
+}
+
+async function generateJsonGemini(params: GenerateJsonParams): Promise<JsonCallResult> {
   const { apiKey, model, prompt, temperature } = params;
   if (!apiKey) throw new Error('Enter an API key first.');
   const started = Date.now();
@@ -120,18 +116,8 @@ export async function generateJson(params: {
   const cand = outer.candidates?.[0];
   const raw = cand?.content?.parts?.map((p) => p.text ?? '').join('') ?? '';
   if (!raw) throw new LlmFormatError('Empty response from model.', usage, latencyMs);
-  let json: unknown;
-  try {
-    json = JSON.parse(raw);
-  } catch {
-    throw new LlmFormatError(
-      `Model did not return valid JSON: ${raw.slice(0, 200)}`,
-      usage,
-      latencyMs,
-    );
-  }
   return {
-    json,
+    json: parseModelJson(raw, usage, latencyMs),
     raw,
     usage,
     latencyMs,

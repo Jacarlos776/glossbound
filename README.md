@@ -22,6 +22,9 @@ so every later chapter uses the same English for the same term.
 - **A glossary that builds itself.** On each new chapter the extension finds likely
   names and terms, asks the model which ones are real terms and
   how to render them, and saves them to that novel's glossary.
+- **You stay in control of it.** Fix a term's English or category, add terms by hand, or
+  delete wrong ones; deleted terms are never added back automatically. Glossaries export
+  and import as JSON, so you can back them up or share them.
 - **See what was applied.** Glossary terms in the translation are underlined; hover to see
   the Chinese source. The popup shows how many terms were used and which were new.
 - **Bring your own API key.** Calls go straight from your browser to the model provider.
@@ -110,7 +113,7 @@ Commits follow Conventional Commits (enforced by commitlint).
 Things the extension needs to be something people use every day. TODO: trim/reorder.
 
 - [ ] Provider choice and model picker (Gemini, OpenAI-compatible, Ollama)
-- [ ] Edit, delete and add glossary terms by hand; import/export glossary JSON
+- [x] Edit, delete and add glossary terms by hand; import/export glossary JSON
 - [ ] Cultural notes: highlight references English readers may miss (996, 内卷, idioms,
       history) with a short explanation on hover; can be turned off in Settings
 - [ ] Streaming, so the first paragraphs show while the rest translate

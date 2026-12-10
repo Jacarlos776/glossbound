@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { DEFAULT_MODEL, listModels } from '@glossbound/core';
+import { DEFAULT_MODEL, MAX_BATCH_CHARS, listModels } from '@glossbound/core';
 
 import {
   apiKeyItem,
@@ -98,11 +98,14 @@ export default function SettingsView(props: { onBack: () => void }) {
         >
           {BATCH_OPTIONS.map((b) => (
             <option key={String(b)} value={String(b)}>
-              {b === 'chapter' ? 'Whole chapter (fewest requests)' : `${b} paragraphs`}
+              {b === 'chapter' ? 'Whole chapter (recommended)' : `${b} paragraphs`}
             </option>
           ))}
         </select>
-        <div className="note">Model: {DEFAULT_MODEL}</div>
+        <div className="note">
+          Long chapters are split automatically so no request goes over{' '}
+          {MAX_BATCH_CHARS.toLocaleString()} characters. Model: {DEFAULT_MODEL}
+        </div>
       </div>
 
       <div className="sec tight">

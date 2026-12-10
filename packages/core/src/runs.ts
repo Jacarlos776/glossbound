@@ -2,7 +2,7 @@ import { hashPrompt, type BatchCache } from './cache';
 import { LlmHttpError, type LlmUsage } from './llm';
 import type { GlossaryArm } from './prompts';
 import type { GlossaryService } from './service';
-import { splitBatches } from './text';
+import { packBatches } from './text';
 import {
   buildRunBatch,
   ParagraphCountError,
@@ -23,7 +23,7 @@ export interface RunRecord {
   chapterNumber?: number | null;
   paragraphCount: number;
   /** Paragraphs per translation call; 'chapter' = one call for the whole chapter. */
-  batchSize: number | 'chapter';
+  batchSize: BatchSize;
   createdAt: string;
 }
 
@@ -94,8 +94,17 @@ export interface RunChapterResult {
   calls: number;
 }
 
-/** Default batch size; a setting (D77). */
-export const DEFAULT_BATCH_SIZE = 8;
+/** Paragraphs per request, or the whole chapter in one request. */
+export type BatchSize = number | 'chapter';
+/** Default: the whole chapter in one request (capped by MAX_BATCH_CHARS). */
+export const DEFAULT_BATCH_SIZE: BatchSize = 'chapter';
+/**
+ * Most Chinese characters sent in one request. Typical webnovel chapters
+ * (2,000-4,000 characters) fit in one; longer ones are split into
+ * similar-sized requests so the reply stays well inside the model's output
+ * limit and a failed request costs less to retry.
+ */
+export const MAX_BATCH_CHARS = 6000;
 /** Sanity guard only; the novel's longest chapter has 168 paragraphs. */
 export const MAX_RUN_PARAGRAPHS = 400;
 /**
@@ -134,7 +143,9 @@ export async function runChapter(deps: {
   paragraphs: string[];
   /** Terms to select from; defaults to the novel's current glossary. */
   terms?: Term[];
-  batchSize?: number | 'chapter';
+  batchSize?: BatchSize;
+  /** Character cap per request; defaults to MAX_BATCH_CHARS. */
+  maxBatchChars?: number;
   maxParagraphs?: number;
   now?: () => string;
   newRunId?: () => string;
@@ -152,7 +163,11 @@ export async function runChapter(deps: {
   if (batchSize !== 'chapter' && (!Number.isInteger(batchSize) || batchSize < 1)) {
     throw new ValidationError(`Batch size must be a positive integer or 'chapter'.`);
   }
-  const batches = batchSize === 'chapter' ? [paragraphs] : splitBatches(paragraphs, batchSize);
+  const batches = packBatches(
+    paragraphs,
+    batchSize === 'chapter' ? paragraphs.length : batchSize,
+    deps.maxBatchChars ?? MAX_BATCH_CHARS,
+  );
 
   const run: RunRecord = {
     runId: deps.newRunId?.() ?? crypto.randomUUID(),

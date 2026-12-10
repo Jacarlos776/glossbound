@@ -1,9 +1,9 @@
 import { storage } from 'wxt/utils/storage';
-import { DEFAULT_BATCH_SIZE } from '@glossbound/core';
+import { DEFAULT_BATCH_SIZE, type BatchSize } from '@glossbound/core';
 
-/** Paragraphs per translation call, or the whole chapter in one call (D77). */
-export type BatchSetting = number | 'chapter';
-export const BATCH_OPTIONS: BatchSetting[] = [8, 16, 'chapter'];
+/** Paragraphs per translation request, or the whole chapter in one request. */
+export type BatchSetting = BatchSize;
+export const BATCH_OPTIONS: BatchSetting[] = ['chapter', 16, 8];
 
 export const apiKeyItem = storage.defineItem<string>('local:apiKey', { defaultValue: '' });
 export const batchSizeItem = storage.defineItem<BatchSetting>('local:batchSize', {

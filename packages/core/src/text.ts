@@ -6,13 +6,37 @@ export function splitParagraphs(text: string): string[] {
     .filter((s) => s.length > 0);
 }
 
-/** Chunk paragraphs into fixed-size batches for one-LLM-call-per-batch. */
-export function splitBatches(paragraphs: string[], size: number): string[][] {
-  if (size < 1) throw new Error('Batch size must be >= 1.');
+/**
+ * Chunk paragraphs into batches of at most `maxParagraphs` paragraphs and
+ * `maxChars` characters, in order. When the text needs several requests the
+ * batches come out similar in size (no full batch plus a tiny leftover). A
+ * paragraph longer than `maxChars` gets a batch to itself; paragraphs are
+ * never cut.
+ */
+export function packBatches(
+  paragraphs: string[],
+  maxParagraphs: number,
+  maxChars: number,
+): string[][] {
+  if (maxParagraphs < 1) throw new Error('Batch size must be >= 1.');
+  if (maxChars < 1) throw new Error('Batch character limit must be >= 1.');
+  const total = paragraphs.reduce((n, p) => n + p.length, 0);
+  // Aim for an even share of the text per request, never above the limit.
+  const target = Math.ceil(total / Math.max(1, Math.ceil(total / maxChars)));
   const out: string[][] = [];
-  for (let i = 0; i < paragraphs.length; i += size) {
-    out.push(paragraphs.slice(i, i + size));
+  let cur: string[] = [];
+  let chars = 0;
+  for (const p of paragraphs) {
+    const full = cur.length >= maxParagraphs || chars >= target || chars + p.length > maxChars;
+    if (cur.length > 0 && full) {
+      out.push(cur);
+      cur = [];
+      chars = 0;
+    }
+    cur.push(p);
+    chars += p.length;
   }
+  if (cur.length > 0) out.push(cur);
   return out;
 }
 

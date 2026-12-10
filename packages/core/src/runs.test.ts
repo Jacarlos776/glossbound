@@ -269,6 +269,32 @@ describe('runChapter batching + cache (stubbed fetch)', () => {
     expect(fetchCalls).toBe(2);
   });
 
+  it('splits a whole chapter that is over the character cap into even requests', async () => {
+    const { glossary, log } = setup();
+    const novel = await glossary.createNovel('N');
+    stubFetch();
+    // 30 paragraphs of 10 characters = 300; a 120 cap needs 3 requests of ~100.
+    const paras = Array.from(
+      { length: 30 },
+      (_, i) => `第${String(i).padStart(2, '0')}段落文字内容。`,
+    );
+    const r = await runChapter({
+      glossary,
+      log,
+      apiKey: 'key',
+      model: 'm',
+      novelId: novel.id,
+      arm: 'none' as const,
+      chapterTitle: 'Ch 1',
+      paragraphs: paras,
+      batchSize: 'chapter',
+      maxBatchChars: 120,
+    });
+    expect(fetchCalls).toBe(3);
+    expect(r.texts).toHaveLength(30);
+    expect(r.run.batchSize).toBe('chapter');
+  });
+
   it('names the paragraph after bisecting to a hopeless single', async () => {
     const { glossary, log, cache } = setup();
     const novel = await glossary.createNovel('N');

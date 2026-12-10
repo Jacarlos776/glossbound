@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { splitBatches, splitChapters, splitParagraphs } from './text';
+import { packBatches, splitChapters, splitParagraphs } from './text';
 
 describe('splitParagraphs', () => {
   it('splits on newlines and drops blanks', () => {
@@ -13,19 +13,28 @@ describe('splitParagraphs', () => {
   });
 });
 
-describe('splitBatches', () => {
-  it('chunks evenly and with a remainder', () => {
-    const paras = Array.from({ length: 10 }, (_, i) => `p${i}`);
-    expect(splitBatches(paras, 4)).toEqual([
-      ['p0', 'p1', 'p2', 'p3'],
-      ['p4', 'p5', 'p6', 'p7'],
-      ['p8', 'p9'],
-    ]);
+describe('packBatches', () => {
+  const ten = (n: number) => Array.from({ length: n }, () => '一二三四五六七八九十');
+
+  it('keeps everything in one batch when it fits', () => {
+    expect(packBatches(ten(5), 50, 100)).toHaveLength(1);
   });
 
-  it('handles empty input and rejects size < 1', () => {
-    expect(splitBatches([], 8)).toEqual([]);
-    expect(() => splitBatches(['a'], 0)).toThrow(/>= 1/);
+  it('splits over the character cap into similar-sized batches', () => {
+    // 110 characters with a 100 cap: two batches of 60 and 50, not 100 and 10.
+    expect(packBatches(ten(11), 50, 100).map((b) => b.length)).toEqual([6, 5]);
+  });
+
+  it('still respects the paragraph limit', () => {
+    expect(packBatches(ten(5), 2, 1000).map((b) => b.length)).toEqual([2, 2, 1]);
+  });
+
+  it('gives an oversized paragraph its own batch and rejects bad limits', () => {
+    const long = 'x'.repeat(300);
+    expect(packBatches(['a', long, 'b'], 50, 100)).toEqual([['a'], [long], ['b']]);
+    expect(packBatches([], 8, 100)).toEqual([]);
+    expect(() => packBatches(['a'], 0, 100)).toThrow(/>= 1/);
+    expect(() => packBatches(['a'], 1, 0)).toThrow(/>= 1/);
   });
 });
 

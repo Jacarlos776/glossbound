@@ -2,7 +2,7 @@ import type { BatchCache } from './cache';
 import { runGate, type GateResult } from './gate';
 import { LlmFormatError, type LlmUsage } from './llm';
 import type { GlossaryArm } from './prompts';
-import { runChapter, type RunLog, type RunRecord } from './runs';
+import { runChapter, type BatchSize, type RunLog, type RunRecord } from './runs';
 import { segment, type CutFn } from './segment';
 import type { GlossaryService } from './service';
 import { DEFAULT_TOP_K, rankCandidates, type Candidate, type IdfTable } from './tfidf';
@@ -28,7 +28,7 @@ export interface LoopDeps {
   /** Ready jieba-wasm cut function (see segment.ts). */
   cut: CutFn;
   idf: IdfTable;
-  batchSize?: number | 'chapter';
+  batchSize?: BatchSize;
   topK?: number;
   now?: () => string;
   newRunId?: () => string;

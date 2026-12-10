@@ -39,10 +39,11 @@ export interface NovelChoice {
 }
 
 export type TabState =
-  | { status: 'unsupported'; reason: string; hasKey: boolean }
+  /** setup: what Settings still needs before translating, or null when ready. */
+  | { status: 'unsupported'; reason: string; setup: string | null }
   | {
       status: 'ready';
-      hasKey: boolean;
+      setup: string | null;
       page: {
         novelTitle: string;
         chapterTitle: string;

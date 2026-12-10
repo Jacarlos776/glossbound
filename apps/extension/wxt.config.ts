@@ -27,6 +27,8 @@ export default defineConfig({
     // activeTab + scripting: translate chapters on sites without a built-in rule (D76).
     permissions: ['storage', 'activeTab', 'scripting'],
     host_permissions: ['https://generativelanguage.googleapis.com/*'],
+    // Other providers' servers, asked for one at a time when the reader saves them in Settings.
+    optional_host_permissions: ['https://*/*', 'http://*/*'],
     // jieba-wasm (TF-IDF segmentation) runs in the service worker.
     content_security_policy: {
       extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'",

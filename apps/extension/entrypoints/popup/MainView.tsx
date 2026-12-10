@@ -140,7 +140,7 @@ export default function MainView(props: {
           <div className="sec tight">
             <button
               className="btn primary"
-              disabled={busy || state.running || !state.hasKey}
+              disabled={busy || state.running || !!state.setup}
               onClick={() => void translate()}
             >
               {busy || state.running ? 'Translating…' : 'Translate chapter'}
@@ -149,13 +149,12 @@ export default function MainView(props: {
             <button className="btn ghost" disabled={!state.mode} onClick={() => void toggleMode()}>
               {state.mode === 'original' ? 'Show translation' : 'Show original'}
             </button>
-            {!state.hasKey && (
+            {state.setup && (
               <div className="note">
-                Add your Gemini API key in{' '}
+                {state.setup}{' '}
                 <button className="link" onClick={() => onOpen('settings')}>
-                  Settings
-                </button>{' '}
-                to translate.
+                  Open Settings
+                </button>
               </div>
             )}
             {shownError && <div className="error">{shownError}</div>}

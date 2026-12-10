@@ -1,6 +1,5 @@
 import init, { cut } from 'jieba-wasm/web';
 import {
-  DEFAULT_MODEL,
   LlmHttpError,
   processChapter,
   sumUsage,
@@ -31,7 +30,8 @@ import type {
   TabState,
   TranslateResponse,
 } from '../lib/messages';
-import { batchSizeItem, getApiKey, runningTabsItem } from '../lib/settings';
+import type { ActiveLlm } from '../lib/llm-settings';
+import { batchSizeItem, getActiveLlm, runningTabsItem } from '../lib/settings';
 
 // NOTE: defineBackground is a WXT auto-import (never import from 'wxt').
 export default defineBackground(() => {
@@ -135,7 +135,7 @@ function choice(n: Novel): NovelChoice {
 // ─── Handlers ────────────────────────────────────────────────
 
 async function getTabState(tabId: number): Promise<StateResponse> {
-  const hasKey = !!(await getApiKey());
+  const setup = (await getActiveLlm()).missing;
   let page: PageInfo;
   try {
     page = await readPage(tabId);
@@ -143,14 +143,14 @@ async function getTabState(tabId: number): Promise<StateResponse> {
     const state: TabState = {
       status: 'unsupported',
       reason: 'This page cannot be translated.',
-      hasKey,
+      setup,
     };
     return { ok: true, state };
   }
   if (page.paragraphs.length === 0) {
     return {
       ok: true,
-      state: { status: 'unsupported', reason: 'No chapter text found on this page.', hasKey },
+      state: { status: 'unsupported', reason: 'No chapter text found on this page.', setup },
     };
   }
   const novel = await resolveNovel(page);
@@ -159,7 +159,7 @@ async function getTabState(tabId: number): Promise<StateResponse> {
     .catch(() => null);
   const state: TabState = {
     status: 'ready',
-    hasKey,
+    setup,
     page: {
       novelTitle: page.novelTitle,
       chapterTitle: page.chapterTitle,
@@ -225,16 +225,21 @@ function sameText(a: string | undefined, b: string): boolean {
 const total = (u: LlmUsage | null) => (u ? (u.inTokens ?? 0) + (u.outTokens ?? 0) : 0);
 
 /** Rate limits and key problems in words a reader can act on. */
-function friendlyError(err: unknown): string {
+function friendlyError(err: unknown, llm: ActiveLlm | null): string {
+  const name = llm?.name ?? 'The translation service';
   if (err instanceof LlmHttpError) {
     if (err.status === 429) {
-      if (err.perDay) return "Today's free Gemini quota is used up. Try again tomorrow.";
+      if (err.perDay) return `Today's free ${name} quota is used up. Try again tomorrow.`;
       const s = err.retryAfterMs ? Math.ceil(err.retryAfterMs / 1000) : 60;
-      return `Gemini rate limit reached. Wait about ${s} seconds and try again; the glossary work so far is saved.`;
+      return `${name} rate limit reached. Wait about ${s} seconds and try again; the glossary work so far is saved.`;
     }
-    if (err.status === 400 || err.status === 401 || err.status === 403)
-      return 'Gemini rejected the API key. Check it in Settings.';
-    if (err.status >= 500) return 'Gemini is busy right now. Try again in a minute.';
+    // Gemini answers a bad key with 400; OpenAI-style servers use 400 for bad requests.
+    const keyStatus = llm?.provider === 'gemini' ? [400, 401, 403] : [401, 403];
+    if (keyStatus.includes(err.status))
+      return `${name} rejected the API key. Check it in Settings.`;
+    if (err.status === 404)
+      return `${name} does not know the model "${llm?.model ?? ''}". Pick another in Settings.`;
+    if (err.status >= 500) return `${name} is busy right now. Try again in a minute.`;
   }
   return (err as Error).message;
 }
@@ -243,9 +248,11 @@ async function translateTab(tabId: number): Promise<TranslateResponse> {
   const running = await runningTabsItem.getValue();
   if (running.includes(tabId)) throw new Error('This tab is already translating.');
   await runningTabsItem.setValue([...running, tabId]);
+  let llm: ActiveLlm | null = null;
   try {
-    const apiKey = await getApiKey();
-    if (!apiKey) throw new Error('Add your Gemini API key in Settings first.');
+    llm = await getActiveLlm();
+    if (llm.missing) throw new Error(`${llm.missing} (Settings)`);
+    const { apiKey, model, endpoint } = llm;
     const page = await readPage(tabId);
     if (page.paragraphs.length === 0) throw new Error('No chapter text found on this page.');
     const novel = await resolveNovel(page);
@@ -253,7 +260,6 @@ async function translateTab(tabId: number): Promise<TranslateResponse> {
 
     await banner(tabId, 'Preparing…');
     const [idf, batchSize] = await Promise.all([ensureMiningAssets(), batchSizeItem.getValue()]);
-    const model = DEFAULT_MODEL;
     const runId = crypto.randomUUID();
     const extraUsage: LlmUsage[] = [];
     let extraCalls = 0;
@@ -261,7 +267,7 @@ async function translateTab(tabId: number): Promise<TranslateResponse> {
     // English title once per novel (D76). Failure is cosmetic: carry on.
     if (!novel.titleEn) {
       try {
-        const t = await translateTitle({ apiKey, model, title: novel.title });
+        const t = await translateTitle({ apiKey, model, endpoint, title: novel.title });
         extraUsage.push(t.usage);
         extraCalls++;
         await runLog.putCall({
@@ -296,6 +302,7 @@ async function translateTab(tabId: number): Promise<TranslateResponse> {
         cache: batchCache,
         apiKey,
         model,
+        endpoint,
         cut,
         idf,
         batchSize,
@@ -345,7 +352,7 @@ async function translateTab(tabId: number): Promise<TranslateResponse> {
     await db.summaries.put(summary);
     return { ok: true, summary };
   } catch (err) {
-    const message = friendlyError(err);
+    const message = friendlyError(err, llm);
     await banner(tabId, `Translation failed: ${message.slice(0, 160)}`, true);
     throw new Error(message);
   } finally {

@@ -396,3 +396,13 @@ html[data-layout='page'] .term-fields select {
   flex-basis: 100%;
   margin: 4px 0 0;
 }
+
+/* Settings: a label with an action on the right */
+.label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.label-row .link {
+  font-size: 12px;
+}

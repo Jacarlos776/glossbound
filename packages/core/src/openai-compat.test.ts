@@ -207,6 +207,8 @@ describe('OpenAI-compatible calls', () => {
   it('names options only for errors that mention them', () => {
     expect(unsupportedOption('json_object is not supported by this model')).toBe('response_format');
     expect(unsupportedOption('temperature must be 1')).toBe('temperature');
+    expect(unsupportedOption('Unknown parameter: stream_options')).toBe('stream_options');
+    expect(unsupportedOption('must be verified to stream this model')).toBe('stream');
     expect(unsupportedOption('model not found')).toBeNull();
   });
 });

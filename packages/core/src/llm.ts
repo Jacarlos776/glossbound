@@ -10,6 +10,7 @@
  */
 
 import { generateJsonOpenAi } from './openai-compat';
+import { isEventStream, readEventStream } from './sse';
 import {
   emitLlmTrace,
   LlmFormatError,
@@ -35,6 +36,8 @@ export const GEMINI_ENDPOINT: LlmEndpoint = { kind: 'gemini' };
 export const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 
 interface GenerateContentResponse {
+  /** A stream can fail after it started with HTTP 200. */
+  error?: { code?: number; message?: string };
   candidates?: Array<{ content?: { parts?: Array<{ text?: string }> }; finishReason?: string }>;
   usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number };
 }
@@ -68,6 +71,11 @@ export interface GenerateJsonParams {
   endpoint?: LlmEndpoint;
   /** Which step is calling, for the debug log. */
   step?: LlmStep;
+  /**
+   * Ask for a streamed reply and receive the whole text so far each time it
+   * grows. Not called when the server answers in one piece.
+   */
+  onText?: (textSoFar: string) => void;
 }
 
 /** Whether calls to this endpoint need a key (local servers usually don't). */
@@ -128,7 +136,8 @@ async function generateJsonGemini(params: GenerateJsonParams): Promise<JsonCallR
   const started = Date.now();
   let res: Response;
   try {
-    res = await fetch(`${GEMINI_BASE}/${model}:generateContent`, {
+    const method = params.onText ? 'streamGenerateContent?alt=sse' : 'generateContent';
+    res = await fetch(`${GEMINI_BASE}/${model}:${method}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
       body: JSON.stringify({
@@ -140,7 +149,6 @@ async function generateJsonGemini(params: GenerateJsonParams): Promise<JsonCallR
   } catch (err) {
     throw fetchFailure(err, 'Google Gemini', params.timeoutMs ?? 300_000);
   }
-  const latencyMs = Date.now() - started;
   if (!res.ok) {
     const body = await res.text().catch(() => '');
     const rate = res.status === 429 ? parseRateLimit(body) : { retryAfterMs: null, perDay: false };
@@ -152,7 +160,16 @@ async function generateJsonGemini(params: GenerateJsonParams): Promise<JsonCallR
       rate.perDay,
     );
   }
-  const outer = (await res.json()) as GenerateContentResponse;
+  let outer: GenerateContentResponse;
+  try {
+    outer = isEventStream(res)
+      ? await readGeminiStream(res, params.onText)
+      : ((await res.json()) as GenerateContentResponse);
+  } catch (err) {
+    if (err instanceof LlmHttpError) throw err;
+    throw fetchFailure(err, 'Google Gemini', params.timeoutMs ?? 300_000);
+  }
+  const latencyMs = Date.now() - started;
   const usage: LlmUsage = {
     inTokens: outer.usageMetadata?.promptTokenCount ?? null,
     outTokens: outer.usageMetadata?.candidatesTokenCount ?? null,
@@ -166,5 +183,41 @@ async function generateJsonGemini(params: GenerateJsonParams): Promise<JsonCallR
     usage,
     latencyMs,
     finishReason: cand?.finishReason ?? null,
+  };
+}
+
+/** Collect a streamed reply into the shape of a normal one. */
+async function readGeminiStream(
+  res: Response,
+  onText?: (textSoFar: string) => void,
+): Promise<GenerateContentResponse> {
+  let text = '';
+  let finishReason: string | undefined;
+  let usageMetadata: GenerateContentResponse['usageMetadata'];
+  await readEventStream(res, (data) => {
+    const chunk = data as GenerateContentResponse;
+    if (chunk.error) {
+      const code = chunk.error.code ?? 502;
+      const body = JSON.stringify(chunk);
+      const rate = code === 429 ? parseRateLimit(body) : { retryAfterMs: null, perDay: false };
+      throw new LlmHttpError(
+        `Gemini error ${code}: ${chunk.error.message ?? 'unknown error'}`,
+        code,
+        body,
+        rate.retryAfterMs,
+        rate.perDay,
+      );
+    }
+    usageMetadata = chunk.usageMetadata ?? usageMetadata;
+    const cand = chunk.candidates?.[0];
+    finishReason = cand?.finishReason ?? finishReason;
+    const added = cand?.content?.parts?.map((p) => p.text ?? '').join('') ?? '';
+    if (!added) return;
+    text += added;
+    onText?.(text);
+  });
+  return {
+    candidates: [{ content: { parts: [{ text }] }, ...(finishReason ? { finishReason } : {}) }],
+    ...(usageMetadata ? { usageMetadata } : {}),
   };
 }

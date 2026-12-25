@@ -79,6 +79,8 @@ export async function processChapter(
     mine?: boolean;
     /** Progress hook for UI banners; never affects the result. */
     onStage?: (stage: 'mining' | 'translating') => void;
+    /** Streams the translation as it arrives; see runChapter's onPartial. */
+    onPartial?: (texts: string[], injected: Term[]) => void;
   } = {},
 ): Promise<ChapterOutcome> {
   const arm = opts.arm ?? 'matched';
@@ -155,6 +157,9 @@ export async function processChapter(
 
   opts.onStage?.('translating');
   const terms = await deps.glossary.listTerms(input.novelId);
+  const byId = new Map(terms.map((t) => [t.id, t]));
+  const termsFor = (ids: string[]) => ids.map((id) => byId.get(id)).filter((t): t is Term => !!t);
+  const { onPartial } = opts;
   const r = await runChapter({
     glossary: deps.glossary,
     log: deps.log,
@@ -172,13 +177,15 @@ export async function processChapter(
     ...(deps.batchSize !== undefined ? { batchSize: deps.batchSize } : {}),
     ...(deps.now ? { now: deps.now } : {}),
     newRunId: () => runId,
+    ...(onPartial
+      ? { onPartial: (texts: string[], ids: string[]) => onPartial(texts, termsFor(ids)) }
+      : {}),
   });
-  const byId = new Map(terms.map((t) => [t.id, t]));
   return {
     run: r.run,
     texts: r.texts,
     mining,
-    injected: r.injectedIds.map((id) => byId.get(id)).filter((t): t is Term => !!t),
+    injected: termsFor(r.injectedIds),
     usage: r.usage,
     translateCalls: r.calls,
   };

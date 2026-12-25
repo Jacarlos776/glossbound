@@ -63,6 +63,26 @@ export function parseTranslationResponse(json: unknown, expected: number): strin
   return paragraphs as string[];
 }
 
+/**
+ * The finished paragraphs in a reply that is still arriving, e.g.
+ * `{"paragraphs": ["One.", "Tw` gives ["One."].
+ */
+export function parsePartialTranslation(raw: string): string[] {
+  const open = /"paragraphs"\s*:\s*\[/.exec(raw);
+  if (!open) return [];
+  const out: string[] = [];
+  const item = /\s*,?\s*("(?:[^"\\]|\\.)*")/sy;
+  item.lastIndex = open.index + open[0].length;
+  for (let m = item.exec(raw); m; m = item.exec(raw)) {
+    try {
+      out.push(JSON.parse(m[1]!) as string);
+    } catch {
+      break;
+    }
+  }
+  return out;
+}
+
 /** One LLM call for one paragraph batch. */
 export async function translateBatch(params: {
   apiKey: string;
@@ -71,8 +91,12 @@ export async function translateBatch(params: {
   paragraphs: string[];
   arm: GlossaryArm;
   terms: Term[];
+  /** Streams the reply: the finished paragraphs so far, each time there are more. */
+  onPartial?: (texts: string[]) => void;
 }): Promise<TranslateBatchResult> {
   const batch = buildRunBatch(params.paragraphs, params.arm, params.terms);
+  const { onPartial } = params;
+  let shown = 0;
   let r;
   try {
     r = await generateJson({
@@ -82,6 +106,16 @@ export async function translateBatch(params: {
       prompt: batch.prompt,
       temperature: TRANSLATE_TEMPERATURE,
       step: 'translate',
+      ...(onPartial
+        ? {
+            onText: (raw: string) => {
+              const texts = parsePartialTranslation(raw).slice(0, params.paragraphs.length);
+              if (texts.length <= shown) return;
+              shown = texts.length;
+              onPartial(texts);
+            },
+          }
+        : {}),
     });
   } catch (err) {
     // Unparseable output is the same failure class as a wrong count: retry/bisect.

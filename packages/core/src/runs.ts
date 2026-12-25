@@ -149,6 +149,12 @@ export async function runChapter(deps: {
   /** Character cap per request; defaults to MAX_BATCH_CHARS. */
   maxBatchChars?: number;
   maxParagraphs?: number;
+  /**
+   * Streams translations: every paragraph so far, from the start of the
+   * chapter. A retried request may send a shorter or different list; only the
+   * returned `texts` are final.
+   */
+  onPartial?: (texts: string[], injectedIds: string[]) => void;
   now?: () => string;
   newRunId?: () => string;
 }): Promise<RunChapterResult> {
@@ -190,6 +196,13 @@ export async function runChapter(deps: {
   const usages: LlmUsage[] = [];
   const injected = new Set<string>();
   let calls = 0;
+  const report = (partial: string[]) => {
+    try {
+      deps.onPartial?.([...texts, ...partial], [...injected]);
+    } catch {
+      /* showing progress must never break the translation */
+    }
+  };
 
   const runBatchTree = async (
     batchParas: string[],
@@ -213,6 +226,7 @@ export async function runChapter(deps: {
         ...(note ? { note } : {}),
       });
       texts.push(...hit);
+      report([]);
       return;
     }
     let t: TranslateBatchResult | null = null;
@@ -225,6 +239,7 @@ export async function runChapter(deps: {
           paragraphs: batchParas,
           arm,
           terms,
+          ...(deps.onPartial ? { onPartial: report } : {}),
         },
         (fail) => {
           calls++;
@@ -268,6 +283,7 @@ export async function runChapter(deps: {
         ...(note ? { note } : {}),
       });
       texts.push(...t.texts);
+      report([]);
       usages.push(t.usage);
       return;
     }

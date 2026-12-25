@@ -3,6 +3,7 @@
  * One client covers OpenAI, OpenRouter, DeepSeek, Ollama, LM Studio and any
  * other server that speaks the same API.
  */
+import { isEventStream, readEventStream } from './sse';
 import {
   LlmFormatError,
   LlmHttpError,
@@ -16,7 +17,13 @@ interface ChatResponse {
   /** OpenRouter can answer 200 with an error when the upstream model fails. */
   error?: { message?: string; code?: number | string };
   choices?: Array<{ message?: { content?: string | null }; finish_reason?: string | null }>;
-  usage?: { prompt_tokens?: number; completion_tokens?: number };
+  usage?: { prompt_tokens?: number; completion_tokens?: number } | null;
+}
+
+interface ChatChunk {
+  error?: ChatResponse['error'];
+  choices?: Array<{ delta?: { content?: string | null }; finish_reason?: string | null }>;
+  usage?: ChatResponse['usage'];
 }
 
 /** `https://x/v1/` and `https://x/v1` mean the same server. */
@@ -35,12 +42,17 @@ export function retryAfterMs(headers: Headers): number | null {
 
 /**
  * Some servers reject options they do not support with a 400: JSON mode on
- * models without it, or any temperature on reasoning models. Name the option
- * to drop, so the call can be retried once without it.
+ * models without it, any temperature on reasoning models, or streaming for
+ * some accounts. Name the option to drop, so the call can be retried once
+ * without it.
  */
-export function unsupportedOption(body: string): 'response_format' | 'temperature' | null {
+export function unsupportedOption(
+  body: string,
+): 'response_format' | 'temperature' | 'stream_options' | 'stream' | null {
   if (/response_format|json_object|json mode/i.test(body)) return 'response_format';
   if (/temperature/i.test(body)) return 'temperature';
+  if (/stream_options/i.test(body)) return 'stream_options';
+  if (/\bstream(ing)?\b/i.test(body)) return 'stream';
   return null;
 }
 
@@ -62,6 +74,8 @@ export async function generateJsonOpenAi(params: {
   timeoutMs?: number;
   /** Told when a refused option is dropped and the call sent again. */
   onRetry?: (message: string) => void;
+  /** Ask for a streamed reply; see GenerateJsonParams.onText. */
+  onText?: (textSoFar: string) => void;
 }): Promise<JsonCallResult> {
   const timeoutMs = params.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const url = `${trimBaseUrl(params.baseUrl)}/chat/completions`;
@@ -70,6 +84,7 @@ export async function generateJsonOpenAi(params: {
     messages: [{ role: 'user', content: params.prompt }],
     temperature: params.temperature,
     response_format: { type: 'json_object' },
+    ...(params.onText ? { stream: true, stream_options: { include_usage: true } } : {}),
   };
   const started = Date.now();
   let res: Response;
@@ -86,10 +101,11 @@ export async function generateJsonOpenAi(params: {
     }
     if (res.ok) break;
     const text = await res.text().catch(() => '');
-    // Drop an option the server refused and try again (at most twice: one per option).
-    const drop = res.status === 400 && attempt < 2 ? unsupportedOption(text) : null;
+    // Drop an option the server refused and try again (at most once per option).
+    const drop = res.status === 400 && attempt < 4 ? unsupportedOption(text) : null;
     if (drop && drop in body) {
       delete body[drop];
+      if (drop === 'stream') delete body.stream_options;
       params.onRetry?.(`${params.name} refused ${drop} (HTTP 400); sending again without it.`);
       continue;
     }
@@ -101,8 +117,15 @@ export async function generateJsonOpenAi(params: {
       false,
     );
   }
+  let text: string;
+  try {
+    text = isEventStream(res)
+      ? JSON.stringify(await readChatStream(res, params.onText))
+      : await res.text();
+  } catch (err) {
+    throw fetchFailure(err, params.name, timeoutMs);
+  }
   const latencyMs = Date.now() - started;
-  const text = await res.text();
   let outer: ChatResponse;
   try {
     outer = JSON.parse(text) as ChatResponse;
@@ -142,6 +165,28 @@ export async function generateJsonOpenAi(params: {
     latencyMs,
     finishReason: choice?.finish_reason ?? null,
   };
+}
+
+/** Collect a streamed reply into the shape of a normal one. */
+async function readChatStream(
+  res: Response,
+  onText?: (textSoFar: string) => void,
+): Promise<ChatResponse> {
+  let content = '';
+  let finish_reason: string | null = null;
+  let usage: ChatResponse['usage'];
+  let error: ChatResponse['error'];
+  await readEventStream(res, (data) => {
+    const chunk = data as ChatChunk;
+    error ??= chunk.error;
+    usage = chunk.usage ?? usage;
+    const choice = chunk.choices?.[0];
+    finish_reason = choice?.finish_reason ?? finish_reason;
+    if (!choice?.delta?.content) return;
+    content += choice.delta.content;
+    onText?.(content);
+  });
+  return { error, choices: [{ message: { content }, finish_reason }], usage };
 }
 
 /**

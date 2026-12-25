@@ -1,6 +1,13 @@
 import { findChapterContainer, getPageInfo } from '../lib/extract';
 import type { PageMessage, PageResponse } from '../lib/messages';
-import { clearBanner, getMode, renderChapter, setMode, showBanner } from '../lib/render';
+import {
+  clearBanner,
+  getMode,
+  markInterrupted,
+  renderChapter,
+  setMode,
+  showBanner,
+} from '../lib/render';
 
 declare global {
   interface Window {
@@ -39,6 +46,7 @@ export default defineContentScript({
           case 'PAGE_STATUS':
             if (message.text) showBanner(document, message.text, message.error === true);
             else clearBanner(document);
+            if (message.error) markInterrupted(document);
             res = { ok: true };
             break;
           case 'PAGE_RENDER': {

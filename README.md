@@ -117,7 +117,7 @@ Things the extension needs to be something people use every day. TODO: trim/reor
 
 - [x] Provider choice and model picker (Gemini, OpenAI-compatible, Ollama)
 - [x] Edit, delete and add glossary terms by hand; import/export glossary JSON
-- [ ] Streaming, so the first paragraphs show while the rest translate
+- [x] Streaming, so the first paragraphs show while the rest translate
 - [x] Translation cache, so re-opening a chapter costs nothing
 - [ ] Auto-translate next chapter / translate on page load
 - [ ] More site rules (e.g. other Chinese raw sites)

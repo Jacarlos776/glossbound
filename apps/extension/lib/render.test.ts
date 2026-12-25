@@ -3,12 +3,14 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { RenderTerm } from './messages';
 import {
   MODE_ATTR,
+  PARTIAL_ATTR,
   SOURCE_ATTR,
   STYLE_ID,
   TOGGLE_ID,
   TRANS_ATTR,
   findTermSpans,
   getMode,
+  markInterrupted,
   renderChapter,
   setMode,
   showBanner,
@@ -149,5 +151,49 @@ describe('renderChapter / undoChapter', () => {
     renderChapter(document, content(), { title: null, paragraphs: ['A.'], terms: [TERMS[0]!] });
     expect(document.querySelector('.sp-title')).toBeNull();
     expect(document.querySelector('.sp-byline')!.textContent).toMatch(/1 glossary term applied$/);
+  });
+});
+
+describe('partial renders', () => {
+  const partial = (paragraphs: string[]) =>
+    renderChapter(document, content(), { ...input(paragraphs), partial: true });
+  const shown = () => [...document.querySelectorAll(`[${TRANS_ATTR}] p`)].map((p) => p.textContent);
+  const byline = () => document.querySelector('.sp-byline')!.textContent;
+
+  it('adds paragraphs in place and keeps the reader on the original if they chose it', () => {
+    partial(['One.']);
+    const first = document.querySelector(`[${TRANS_ATTR}] p`);
+    expect(byline()).toMatch(/is translating/);
+    setMode(document, 'original');
+    partial(['One.', 'Two.']);
+    renderChapter(document, content(), input(['One.', 'Two.', 'Three.']));
+    expect(shown()).toEqual(['One.', 'Two.', 'Three.']);
+    expect(document.querySelector(`[${TRANS_ATTR}] p`)).toBe(first);
+    expect(getMode(document)).toBe('original');
+    expect(byline()).toMatch(/3 glossary terms applied$/);
+    expect(document.querySelector(`[${PARTIAL_ATTR}]`)).toBeNull();
+  });
+
+  it('keeps text on screen through a retry, then drops leftovers and adds underlines', () => {
+    renderChapter(document, content(), {
+      ...input(['Bai Ye.', 'B.', 'C.']),
+      terms: [],
+      partial: true,
+    });
+    partial(['Bai Ye.']);
+    expect(shown()).toEqual(['Bai Ye.', 'B.', 'C.']);
+    renderChapter(document, content(), input(['Bai Ye.', 'B2.']));
+    expect(shown()).toEqual(['Bai Ye.', 'B2.']);
+    expect(document.querySelectorAll('.sp-term')).toHaveLength(1);
+  });
+
+  it('says so when the translation stops partway, and only then', () => {
+    partial(['One.']);
+    markInterrupted(document);
+    expect(byline()).toMatch(/stopped early/);
+    expect(shown()).toEqual(['One.']);
+    renderChapter(document, content(), input(['One.']));
+    markInterrupted(document);
+    expect(byline()).toMatch(/^Translated by/);
   });
 });

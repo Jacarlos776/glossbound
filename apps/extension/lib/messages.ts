@@ -23,7 +23,14 @@ export type PageMessage =
   | { type: 'PAGE_PING' }
   | { type: 'PAGE_INFO' }
   | { type: 'PAGE_STATUS'; text: string | null; error?: boolean }
-  | { type: 'PAGE_RENDER'; title: string | null; paragraphs: string[]; terms: RenderTerm[] }
+  | {
+      type: 'PAGE_RENDER';
+      title: string | null;
+      paragraphs: string[];
+      terms: RenderTerm[];
+      /** More paragraphs are still on their way. */
+      partial?: boolean;
+    }
   | { type: 'PAGE_SET_MODE'; mode: ReaderMode }
   | { type: 'PAGE_GET_MODE' };
 

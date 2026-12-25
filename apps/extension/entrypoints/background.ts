@@ -9,6 +9,7 @@ import {
   type LlmTraceEvent,
   type LlmUsage,
   type Novel,
+  type Term,
 } from '@glossbound/core';
 
 import {
@@ -345,6 +346,15 @@ async function translateTab(tabId: number): Promise<TranslateResponse> {
     const chapterKey = chapterKeyFor(page.url);
     const chapterNumber = chapterNumberFromTitle(title);
 
+    const render = (texts: string[], terms: Term[], partial: boolean) =>
+      sendToTab(tabId, {
+        type: 'PAGE_RENDER',
+        title: title ? (texts[0] ?? null) : null,
+        paragraphs: title ? texts.slice(1) : texts,
+        terms: terms.map((t) => ({ zh: t.zh, en: t.en, category: t.category })),
+        partial,
+      });
+
     const out = await processChapter(
       {
         glossary,
@@ -362,16 +372,16 @@ async function translateTab(tabId: number): Promise<TranslateResponse> {
       {
         onStage: (s) =>
           setStage(s === 'mining' ? 'Finding glossary terms…' : 'Translating chapter…'),
+        onPartial: (texts, injected) => {
+          stage = `Translating chapter (${texts.length} of ${paragraphs.length} paragraphs)…`;
+          // Only a preview: the full render below reports any page problem.
+          void render(texts, injected, true).catch(() => undefined);
+        },
       },
     );
     clearInterval(ticker);
 
-    await sendToTab(tabId, {
-      type: 'PAGE_RENDER',
-      title: title ? (out.texts[0] ?? null) : null,
-      paragraphs: title ? out.texts.slice(1) : out.texts,
-      terms: out.injected.map((t) => ({ zh: t.zh, en: t.en, category: t.category })),
-    });
+    await render(out.texts, out.injected, false);
 
     const usage = sumUsage([
       out.usage,

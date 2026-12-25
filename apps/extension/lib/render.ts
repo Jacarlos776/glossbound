@@ -10,6 +10,8 @@ import type { RenderTerm } from './messages';
 export const MODE_ATTR = 'data-sp-mode';
 export const SOURCE_ATTR = 'data-sp-source';
 export const TRANS_ATTR = 'data-sp-trans';
+/** On the translation while its paragraphs are still arriving. */
+export const PARTIAL_ATTR = 'data-sp-partial';
 export const STYLE_ID = 'sp-reader-style';
 export const BANNER_ID = 'sp-reader-banner';
 export const TOGGLE_ID = 'sp-reader-toggle';
@@ -190,10 +192,58 @@ export interface RenderInput {
   paragraphs: string[];
   /** Terms injected into this chapter's prompts. */
   terms: RenderTerm[];
+  /** More paragraphs are still on their way. */
+  partial?: boolean;
 }
 
-/** Insert the translation as a sibling of the source container. Idempotent. */
+function setByline(holder: Element, text: string): void {
+  const byline = holder.querySelector('.sp-byline');
+  if (byline) byline.textContent = text;
+}
+
+function bylineFor(input: RenderInput): string {
+  if (input.partial) return `${APP_NAME} is translating this chapter…`;
+  const n = input.terms.length;
+  return `Translated by ${APP_NAME} · ${n} glossary ${n === 1 ? 'term' : 'terms'} applied`;
+}
+
+/**
+ * Bring a partly shown translation up to date in place, so the page does not
+ * jump under the reader and Original/English stays as they set it. Paragraphs
+ * past the end of the list stay until the final render, because a retried
+ * request starts again from the top.
+ */
+function updateChapter(doc: Document, holder: Element, input: RenderInput): void {
+  const title = holder.querySelector('.sp-title');
+  if (title && input.title) title.textContent = input.title;
+  const shown = [...holder.querySelectorAll('p')];
+  input.paragraphs.forEach((text, i) => {
+    const old = shown[i];
+    if (old && input.partial && old.textContent === text) return;
+    const node = paragraphNode(doc, text, input.terms);
+    if (!old) holder.appendChild(node);
+    else if (!old.isEqualNode(node)) old.replaceWith(node);
+  });
+  setByline(holder, bylineFor(input));
+  if (input.partial) return;
+  shown.slice(input.paragraphs.length).forEach((p) => p.remove());
+  holder.removeAttribute(PARTIAL_ATTR);
+  clearBanner(doc);
+}
+
+/** The translation failed partway: say so above the paragraphs that did arrive. */
+export function markInterrupted(doc: Document): void {
+  const holder = doc.querySelector(`[${PARTIAL_ATTR}]`);
+  if (holder) setByline(holder, 'Translation stopped early. Translate again to finish it.');
+}
+
+/**
+ * Insert the translation as a sibling of the source container. Idempotent.
+ * With `partial`, call it again as more paragraphs arrive, then once without.
+ */
 export function renderChapter(doc: Document, container: Element, input: RenderInput): void {
+  const live = container.nextElementSibling;
+  if (live?.hasAttribute(PARTIAL_ATTR)) return updateChapter(doc, live, input);
   clearRender(doc);
   // Show the source while measuring it (a re-render starts in translated mode).
   doc.documentElement.removeAttribute(MODE_ATTR);
@@ -202,6 +252,7 @@ export function renderChapter(doc: Document, container: Element, input: RenderIn
   container.setAttribute(SOURCE_ATTR, '');
   const holder = doc.createElement('div');
   holder.setAttribute(TRANS_ATTR, '');
+  if (input.partial) holder.setAttribute(PARTIAL_ATTR, '');
   holder.setAttribute('lang', 'en');
   if (input.title) {
     const h = doc.createElement('h2');
@@ -211,8 +262,7 @@ export function renderChapter(doc: Document, container: Element, input: RenderIn
   }
   const byline = doc.createElement('div');
   byline.className = 'sp-byline';
-  const n = input.terms.length;
-  byline.textContent = `Translated by ${APP_NAME} · ${n} glossary ${n === 1 ? 'term' : 'terms'} applied`;
+  byline.textContent = bylineFor(input);
   holder.appendChild(byline);
   for (const text of input.paragraphs) holder.appendChild(paragraphNode(doc, text, input.terms));
   matchColumn(doc, container, holder);

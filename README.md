@@ -151,6 +151,10 @@ Things the extension needs to be something people use every day. TODO: trim/reor
   chapters of _The Mirror Legacy_ with persistent glossary and plot state. It now lives in
   its own repo, `xianxia-batch-translator`. TODO: link once it is on GitHub.
 
+## Privacy
+
+Chapter text goes only to the translation service you choose. See [PRIVACY.md](PRIVACY.md).
+
 ## License
 
 MIT. See [LICENSE](LICENSE).

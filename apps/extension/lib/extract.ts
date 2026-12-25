@@ -6,7 +6,7 @@ import {
   type SiteRule,
 } from './site-rules';
 import { getMainContainer, isInLowPriorityArea } from './smart-content';
-import { decodeEntities, needsTranslation } from './utils';
+import { decodeEntities, needsTranslation, SHORT_LINE } from './utils';
 
 // Ported from the previous prototype (diagnosed, working), adapted: the
 // public API returns paragraph TEXTS (render is container-level in P5, so
@@ -136,6 +136,15 @@ function getTextContent(el: Element): string {
     .trim();
 }
 
+/** "下一章" and other navigation: every bit of the text sits inside links. */
+function isOnlyLinks(el: Element): boolean {
+  const rest = el.cloneNode(true) as Element;
+  const links = rest.querySelectorAll('a');
+  if (links.length === 0) return false;
+  links.forEach((a) => a.remove());
+  return !/[\p{L}\p{N}]/u.test(rest.textContent || '');
+}
+
 // ─── Path A: Site-specific selectors ──────────────────────────
 
 function extractViaSelectors(root: Element, rule: SiteRule): Paragraph[] {
@@ -180,7 +189,7 @@ function extractParagraphsFromContainer(container: Element, rule: SiteRule): Par
       }
       if (excluded) continue;
       const text = getTextContent(child);
-      if (text.length < 10) continue;
+      if (text.length < SHORT_LINE && isOnlyLinks(child)) continue;
       if (!needsTranslation(text)) continue;
       paragraphs.push({ element: child, text, index: index++, priority: 0 });
     }
@@ -191,7 +200,6 @@ function extractParagraphsFromContainer(container: Element, rule: SiteRule): Par
   let index = 0;
   for (const part of parts) {
     const text = part.trim();
-    if (text.length < 10) continue;
     if (!needsTranslation(text)) continue;
 
     const wrapper = document.createElement('span');
@@ -239,10 +247,32 @@ function splitByBr(container: Element): string[] {
 
 // ─── Path B: Smart content detection ──────────────────────────
 
+/**
+ * On unknown sites a short line may be a menu label. It is story text when it
+ * sits beside a full-length line with the same tag, outside navigation areas.
+ */
+function isShortStoryLine(el: Element, seen: WeakMap<Element, Map<string, boolean>>): boolean {
+  const parent = el.parentElement;
+  if (!parent || isOnlyLinks(el) || isInLowPriorityArea(el)) return false;
+  const byTag = seen.get(parent) ?? new Map<string, boolean>();
+  seen.set(parent, byTag);
+  let result = byTag.get(el.tagName);
+  if (result === undefined) {
+    result = Array.from(parent.children).some((sibling) => {
+      if (sibling.tagName !== el.tagName || isOnlyLinks(sibling)) return false;
+      const text = getTextContent(sibling);
+      return text.length >= SHORT_LINE && needsTranslation(text);
+    });
+    byTag.set(el.tagName, result);
+  }
+  return result;
+}
+
 function extractViaSmartDetection(root: Document): Paragraph[] {
   const container = getMainContainer(root);
 
   const allParagraphs: Paragraph[] = [];
+  const longLineParents = new WeakMap<Element, Map<string, boolean>>();
   let index = 0;
 
   for (const tag of BLOCK_TAGS) {
@@ -253,8 +283,8 @@ function extractViaSmartDetection(root: Document): Paragraph[] {
       if (isDuplicatedChild(allParagraphs, el)) continue;
 
       const text = getTextContent(el);
-      if (text.length < 10) continue;
       if (!needsTranslation(text)) continue;
+      if (text.length < SHORT_LINE && !isShortStoryLine(el, longLineParents)) continue;
 
       const priority = isInLowPriorityArea(el) ? 1 : 0;
       allParagraphs.push({ element: el, text, index: index++, priority });

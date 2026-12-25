@@ -13,9 +13,17 @@ export function decodeEntities(text: string): string {
     .replace(/&#39;/g, "'");
 }
 
-/** Heuristic: mostly-CJK text needs translation; mostly-Latin does not. */
+/** Below this many characters a line could be dialogue or a menu label. */
+export const SHORT_LINE = 10;
+
+/**
+ * Heuristic: mostly-CJK text needs translation; mostly-Latin does not.
+ * Short lines count when they hold Chinese, or are only a pause or a shout
+ * ("……", "？！"), because dialogue is often that short.
+ */
 export function needsTranslation(text: string, targetLang = 'en'): boolean {
-  if (!text || text.length < 10) return false;
+  if (!text) return false;
+  if (text.length < SHORT_LINE && !/[\p{Script=Han}…！？]/u.test(text)) return false;
 
   const latinChars = (text.match(/[a-zA-Z]/g) || []).length;
   const totalChars = text.replace(/\s/g, '').length;

@@ -196,7 +196,7 @@ function extractParagraphsFromContainer(container: Element, rule: SiteRule): Par
     return paragraphs;
   }
 
-  const parts = splitByBr(container);
+  const parts = splitByBr(container, excludeSelectors);
   let index = 0;
   for (const part of parts) {
     const text = part.trim();
@@ -209,38 +209,47 @@ function extractParagraphsFromContainer(container: Element, rule: SiteRule): Par
   return paragraphs;
 }
 
-function splitByBr(container: Element): string[] {
+/**
+ * Lines of a chapter that uses <br> between them. Text inside inline tags
+ * (bold, italics, links, ...) belongs to its line; block elements, ads and
+ * hidden elements do not, and neither does a line made only of links.
+ */
+function splitByBr(container: Element, excludeSelectors: string[]): string[] {
   const results: string[] = [];
-  const skipTags = new Set(['SCRIPT', 'STYLE', 'INS', 'IFRAME', 'DIV']);
-
   let current = '';
+  /** The same line without its link text, to spot navigation. */
+  let outsideLinks = '';
 
   const flush = () => {
     const t = current.trim();
-    if (t) results.push(t);
+    if (t && (current === outsideLinks || /[\p{L}\p{N}]/u.test(outsideLinks))) results.push(t);
     current = '';
+    outsideLinks = '';
   };
 
-  const childNodes = Array.from(container.childNodes);
-  for (const node of childNodes) {
-    if (node.nodeType === Node.ELEMENT_NODE) {
-      const el = node as Element;
-      const tag = el.tagName;
-      if (skipTags.has(tag)) continue;
-      if (el.querySelector('script, style, ins, iframe')) continue;
-      if (tag === 'BR') {
-        flush();
-        continue;
+  const isStoryInline = (el: Element): boolean =>
+    el.tagName !== 'INS' &&
+    !BLOCK_TAGS.has(el.tagName) &&
+    isValidNode(el) &&
+    !el.querySelector('script, style, ins, iframe') &&
+    !excludeSelectors.some((sel) => el.matches(sel)) &&
+    getComputedStyle(el).display !== 'none';
+
+  const walk = (parent: Element, inLink: boolean) => {
+    for (const node of parent.childNodes) {
+      if (node.nodeType === Node.TEXT_NODE) {
+        const text = node.textContent || '';
+        if (text.includes('　')) flush();
+        current += text;
+        if (!inLink) outsideLinks += text;
+      } else if (node.nodeType === Node.ELEMENT_NODE) {
+        const el = node as Element;
+        if (el.tagName === 'BR') flush();
+        else if (isStoryInline(el)) walk(el, inLink || el.tagName === 'A');
       }
     }
-    if (node.nodeType === Node.TEXT_NODE) {
-      const text = node.textContent || '';
-      if (text.includes('　')) {
-        flush();
-      }
-      current += text;
-    }
-  }
+  };
+  walk(container, false);
   flush();
   return results;
 }

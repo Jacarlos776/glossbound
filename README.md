@@ -117,13 +117,31 @@ Things the extension needs to be something people use every day. TODO: trim/reor
 
 - [x] Provider choice and model picker (Gemini, OpenAI-compatible, Ollama)
 - [x] Edit, delete and add glossary terms by hand; import/export glossary JSON
-- [ ] Cultural notes: highlight references English readers may miss (996, 内卷, idioms,
-      history) with a short explanation on hover; can be turned off in Settings
 - [ ] Streaming, so the first paragraphs show while the rest translate
 - [x] Translation cache, so re-opening a chapter costs nothing
 - [ ] Auto-translate next chapter / translate on page load
 - [ ] More site rules (e.g. other Chinese raw sites)
 - [ ] Chrome Web Store listing
+
+### Long-term goals
+
+- [ ] **Mobile app:** an app version of the extension for reading on a phone, starting with
+      Android
+- [ ] **Context notes:** underline cultural terms, slang, idioms and history that English
+      readers may miss (996, 内卷); hover or tap a word to read the context behind it. Can be
+      turned off in Settings
+- [ ] **Text formatting:** keep the bold and italics of the original page, and optionally use
+      italics where English novels do (inner thoughts, emphasis)
+- [ ] **Character cards:** tap a name to see who they are, their sect and their relationships,
+      using only the chapters read so far, so there are no spoilers
+- [ ] **Story so far:** a short recap when coming back to a novel after a break
+- [ ] **Sync between devices:** glossaries and reading progress follow the reader from desktop
+      to phone. Open question: how to do this while keeping "no server, no account"
+- [ ] **Shared glossaries:** start a novel with a glossary another reader has already cleaned up
+- [ ] **Explain this passage:** select a confusing paragraph and get a deeper explanation
+- [ ] **Side-by-side view:** Chinese and English together, for language learners and for
+      checking translations
+- [ ] **Korean and Japanese novels:** needs new term discovery, which is Chinese-only today
 
 ---
 

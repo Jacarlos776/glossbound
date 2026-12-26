@@ -2,8 +2,7 @@ import { generateJson, type LlmEndpoint, type LlmUsage } from './llm';
 
 /**
  * Plain English title for a novel, asked once per novel by the extension
- * (D76; logged as call kind 'title'). Kept apart from the translation
- * prompt so the experiment prompts in Appendix A stay unchanged.
+ * (logged as call kind 'title').
  */
 export function buildTitlePrompt(title: string): string {
   return [

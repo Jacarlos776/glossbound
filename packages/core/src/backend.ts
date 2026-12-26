@@ -3,7 +3,7 @@ import type { Novel, Term } from './terms';
 /**
  * Dumb persistence port. All validation, dedupe and version-bump logic
  * lives in GlossaryService so every target (Dexie in the extension,
- * in-memory or files in the harness) behaves identically.
+ * in-memory in tests) behaves identically.
  */
 export interface GlossaryBackend {
   listNovels(): Promise<Novel[]>;
@@ -24,7 +24,7 @@ function copyNovel(n: Novel): Novel {
   };
 }
 
-/** Test + harness backend. Mirrors the Dexie adapter's contract. */
+/** Backend for tests. Mirrors the Dexie adapter's contract. */
 export class InMemoryBackend implements GlossaryBackend {
   private novelsById = new Map<string, Novel>();
   private termsById = new Map<string, Term>();

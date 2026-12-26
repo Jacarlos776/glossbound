@@ -208,7 +208,7 @@ export default function MainView(props: {
   );
 }
 
-/** Unknown site: say which novel this book is, once (D76). */
+/** Unknown site: say which novel this book is, once. */
 function NovelPicker(props: {
   tabId: number;
   state: Extract<TabState, { status: 'ready' }>;

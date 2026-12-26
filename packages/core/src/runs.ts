@@ -18,7 +18,7 @@ export interface RunRecord {
   model: string;
   glossaryVersion: number;
   chapterTitle: string;
-  /** Stable chapter id (URL, GuoFeng chapter id, ...) when known. */
+  /** Stable chapter id (its URL) when known. */
   chapterKey?: string;
   chapterNumber?: number | null;
   paragraphCount: number;
@@ -28,10 +28,9 @@ export interface RunRecord {
 }
 
 /**
- * What an LLM call was for. Ch. 3 reports gate (mining) calls on their own
- * line, never added to an arm's translation cost; extraction is scoring only.
+ * What an LLM call was for.
  */
-export type CallKind = 'gate' | 'translate' | 'extract' | 'title';
+export type CallKind = 'gate' | 'translate' | 'title';
 
 export interface CallRecord {
   runId: string;
@@ -48,7 +47,7 @@ export interface CallRecord {
   note?: string;
 }
 
-/** Append-only run/call log. Dexie adapter in the extension, files in the harness. */
+/** Append-only run/call log. Dexie adapter in the extension, in-memory in tests. */
 export interface RunLog {
   putRun(run: RunRecord): Promise<void>;
   /**
@@ -131,7 +130,7 @@ export function sumUsage(rows: LlmUsage[]): LlmUsage {
 export async function runChapter(deps: {
   glossary: GlossaryService;
   log: RunLog;
-  /** Omit to disable caching (benchmark runs). */
+  /** Omit to disable caching. */
   cache?: BatchCache;
   apiKey: string;
   model: string;

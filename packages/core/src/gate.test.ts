@@ -6,7 +6,7 @@ import { LlmHttpError, parseRateLimit } from './llm';
 const CANDIDATES = ['石小白', '灾魔', '世界', '和红梅', '那灾'];
 
 describe('buildGatePrompt', () => {
-  it('follows Appendix A.1 and lists the candidates one per line', () => {
+  it('lists the candidates one per line', () => {
     const p = buildGatePrompt('第一章 正文', CANDIDATES);
     expect(p).toContain('You are building a terminology glossary for a Chinese webnovel.');
     expect(p).toContain('Chapter:\n第一章 正文');
@@ -54,7 +54,7 @@ describe('parseGateResponse', () => {
     expect(d.warnings.join('\n')).toMatch(/unknown category "character"/);
   });
 
-  it('accepts a full name that contains a candidate and occurs in the chapter (D83)', () => {
+  it('accepts a full name that contains a candidate and occurs in the chapter', () => {
     const chapter = '伦敦正在金融化，金丝雀码头在崛起。红衣大主教站在希恩·麦格身后。';
     const cands = ['金丝雀', '码头', '红衣', '大主教', '希恩'];
     const d = parseGateResponse(

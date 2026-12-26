@@ -3,7 +3,7 @@ import { findMatches } from './matcher';
 import { assemblePrompt, type GlossaryArm } from './prompts';
 import { ValidationError, type Term } from './terms';
 
-/** Appendix A.2 temperature. */
+/** Low, so wording stays consistent between chapters. */
 export const TRANSLATE_TEMPERATURE = 0.3;
 
 /** Kept for the run log's name; same shape as LlmUsage. */
@@ -23,10 +23,9 @@ export interface BuiltBatch {
 }
 
 /**
- * Pure arm selection + prompt assembly (no network). Matching runs over the
+ * Term selection + prompt assembly (no network). Matching runs over the
  * batch's own paragraphs, so in matched mode each batch injects only the
- * terms that occur in it (D71 / review A5 still open: per-batch vs
- * per-chapter matching; with a whole-chapter batch the two are the same).
+ * terms that occur in it.
  */
 export function buildRunBatch(paragraphs: string[], arm: GlossaryArm, terms: Term[]): BuiltBatch {
   if (paragraphs.length === 0) throw new ValidationError('No paragraphs to translate.');

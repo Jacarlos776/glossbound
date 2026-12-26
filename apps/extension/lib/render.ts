@@ -1,5 +1,5 @@
 /**
- * Non-destructive chapter render (design: figures/mockups/page.html). The
+ * Non-destructive chapter render. The
  * source container is never rewritten: it is marked and hidden by
  * stylesheet, the translation goes in a sibling container, and undo()
  * removes every trace. All page text is set with textContent / text nodes,

@@ -44,7 +44,7 @@ export class LlmFormatError extends Error {
 }
 
 /** Which pipeline step made a call (for the debug log). */
-export type LlmStep = 'gate' | 'translate' | 'title' | 'extract';
+export type LlmStep = 'gate' | 'translate' | 'title';
 
 /** One moment in one LLM call, for the debug log. */
 export interface LlmTraceEvent {

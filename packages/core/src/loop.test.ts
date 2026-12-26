@@ -279,7 +279,7 @@ describe('processChapter', () => {
     expect(again.texts).toHaveLength(3);
   });
 
-  it('runs translation only with mine:false (Experiment A frozen inventory)', async () => {
+  it('runs translation only with mine:false', async () => {
     const prompts: string[] = [];
     stubGemini(prompts);
     const { glossary, deps, novelId } = await setup({ batchSize: 2 });

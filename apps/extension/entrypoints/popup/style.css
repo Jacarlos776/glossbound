@@ -1,4 +1,3 @@
-/* Ported from figures/mockups/base.css, glossary.html and popup.html. */
 :root {
   --ink: #1f1f1f;
   --muted: #6b6b68;
@@ -183,7 +182,7 @@ select {
 .search input::placeholder {
   color: var(--hint);
 }
-/* One row like the mockup; the sixth chip (Setting) scrolls into view. */
+/* One row; the sixth chip (Setting) scrolls into view. */
 .chips {
   display: flex;
   gap: 6px;

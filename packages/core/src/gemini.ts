@@ -1,7 +1,6 @@
 import { STATIC_GEMINI_MODELS, mergeLiveModels, type ModelInfo } from './models';
 
-// Zero chrome.* imports in this file by §6 decision: storage lives in the
-// target adapters (wxt/storage in product, localStorage/file in harness).
+// No chrome.* imports in core: storage belongs to the extension.
 
 export interface ModelListResult {
   models: ModelInfo[];

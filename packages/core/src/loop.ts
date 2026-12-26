@@ -10,7 +10,7 @@ import type { Term } from './terms';
 
 export interface ChapterInput {
   novelId: string;
-  /** Stable id for "already mined" tracking (chapter URL, GuoFeng chapter id). */
+  /** Stable id for "already mined" tracking (the chapter URL). */
   chapterKey: string;
   /** Chapter number when known; stored on terms the chapter adds. */
   chapterNumber: number | null;
@@ -21,7 +21,7 @@ export interface ChapterInput {
 export interface LoopDeps {
   glossary: GlossaryService;
   log: RunLog;
-  /** Omit to disable caching (benchmark runs). */
+  /** Omit to disable caching. */
   cache?: BatchCache;
   apiKey: string;
   model: string;
@@ -58,18 +58,17 @@ export interface ChapterOutcome {
   mining: MiningOutcome | null;
   /** Terms injected into this chapter's prompts, first-seen order. */
   injected: Term[];
-  /** Translation usage only; gate usage is in mining.usage (reported separately, Ch. 3). */
+  /** Translation usage only; gate usage is in mining.usage (reported separately). */
   usage: LlmUsage;
   translateCalls: number;
 }
 
 /**
- * The per-chapter matched-glossary loop (Ch. 3, Fig. loop). Mining first:
+ * The per-chapter matched-glossary loop. Mining first:
  * TF-IDF ranks the chapter's candidates not yet in the glossary, the gate
  * keeps or discards them, and kept terms are saved at once. Translation
  * follows with the updated glossary. A chapter is mined once; translating it
- * again skips the gate. Experiment A runs translation only (mine: false)
- * against its frozen inventory.
+ * again skips the gate. `mine: false` translates with the glossary as it is.
  */
 export async function processChapter(
   deps: LoopDeps,

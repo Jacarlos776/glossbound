@@ -9,7 +9,7 @@ function term(id: string, zh: string, en: string): Term {
 
 const PARAS = ['林凡起身。', '他看向远方。'];
 
-describe('assemblePrompt (Appendix A.2)', () => {
+describe('assemblePrompt', () => {
   it('none arm has no glossary block and keeps the source verbatim', () => {
     const { text, injectedIds } = assemblePrompt(PARAS, 'none', [term('a', '林凡', 'Lin Fan')]);
     expect(injectedIds).toEqual([]);
@@ -25,7 +25,7 @@ describe('assemblePrompt (Appendix A.2)', () => {
     );
   });
 
-  it('whole arm injects every given row in A.2 format', () => {
+  it('whole arm injects every given row', () => {
     const rows = [term('a', '林凡', 'Lin Fan'), term('b', '林家', 'Lin Clan')];
     const { text, injectedIds } = assemblePrompt(PARAS, 'whole', rows);
     expect(injectedIds).toEqual(['a', 'b']);

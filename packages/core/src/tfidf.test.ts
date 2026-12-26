@@ -2,7 +2,7 @@ import { cut } from 'jieba-wasm';
 import { describe, expect, it } from 'vitest';
 
 import { keepToken, segment } from './segment';
-import { idf, poolCandidates, rankCandidates, type IdfTable } from './tfidf';
+import { idf, rankCandidates, type IdfTable } from './tfidf';
 
 describe('keepToken', () => {
   it('keeps two-plus Han characters only', () => {
@@ -47,26 +47,5 @@ describe('rankCandidates', () => {
     const a = rankCandidates(['乙乙', '甲甲'], table).map((c) => c.zh);
     const b = rankCandidates(['甲甲', '乙乙'], table).map((c) => c.zh);
     expect(a).toEqual(b);
-  });
-});
-
-describe('poolCandidates (Experiment A)', () => {
-  it('drops candidates whose token occurs in only one chapter text', () => {
-    const per = [
-      [
-        { zh: '石小白', tf: 5, score: 9 },
-        { zh: '沙坑', tf: 3, score: 8 },
-      ],
-      [{ zh: '单良', tf: 4, score: 9 }],
-    ];
-    const tokens = [['石小白', '沙坑'], ['石小白', '单良'], ['单良']];
-    const pooled = poolCandidates(per, tokens);
-    expect(pooled.map((p) => p.zh).sort()).toEqual(['单良', '石小白'].sort());
-    expect(pooled.find((p) => p.zh === '石小白')).toMatchObject({
-      firstChapter: 1,
-      rankedIn: [1],
-      occursIn: 2,
-    });
-    expect(pooled.find((p) => p.zh === '单良')).toMatchObject({ firstChapter: 2, occursIn: 2 });
   });
 });

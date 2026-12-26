@@ -1,5 +1,5 @@
 /**
- * One JSON caller for every LLM step (gate, translate, extract, title),
+ * One JSON caller for every LLM step (gate, translate, title),
  * sent to Gemini or an OpenAI-compatible server. The Gemini key travels in
  * the x-goog-api-key header, never in the URL, so it cannot leak into logs
  * or error text.

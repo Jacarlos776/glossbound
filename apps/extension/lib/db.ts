@@ -47,9 +47,8 @@ export interface Binding {
 const CACHE_CAP = 500;
 
 /**
- * Fresh database for the redesign (D74). The pre-redesign 'sp-glossary'
- * database (pending terms, old categories) is deleted on install; there
- * were no real users yet.
+ * Everything the extension stores except settings. An older 'sp-glossary'
+ * database from an early prototype is deleted on install.
  */
 class GlossaryDb extends Dexie {
   novels!: Table<Novel, string>;

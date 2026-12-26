@@ -16,8 +16,7 @@ export interface SiteRule {
   bookIdPattern?: string;
 }
 
-// Ported from the previous prototype (diagnosed, working). Add new sites
-// here as the rater pool reports them; smart detection covers the rest.
+// Add new sites here as readers report them; smart detection covers the rest.
 const SITE_RULES: SiteRule[] = [
   {
     name: '69shuba',

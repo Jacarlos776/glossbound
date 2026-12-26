@@ -24,7 +24,7 @@ export default defineConfig({
     name: 'Glossbound',
     description:
       'Chinese-to-English webnovel translation that keeps names and terms consistent across chapters.',
-    // activeTab + scripting: translate chapters on sites without a built-in rule (D76).
+    // activeTab + scripting: translate chapters on sites without a built-in rule.
     permissions: ['storage', 'activeTab', 'scripting'],
     host_permissions: ['https://generativelanguage.googleapis.com/*'],
     // Other providers' servers, asked for one at a time when the reader saves them in Settings.

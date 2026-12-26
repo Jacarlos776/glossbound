@@ -5,7 +5,7 @@
  * term search never adds it back.
  */
 
-/** The gate's category set (Appendix A.1). */
+/** The gate's category set. */
 export const TERM_CATEGORIES = ['person', 'place', 'organization', 'title', 'setting'] as const;
 export type TermCategory = (typeof TERM_CATEGORIES)[number];
 
@@ -22,9 +22,8 @@ export interface Term {
   en: string;
   category: TermCategory;
   /**
-   * Chapter number whose mining added the term (null when unknown, e.g. a
-   * hand-built inventory). Drives the NEW badge and Experiment B scoring
-   * (only chapters translated after the term entered count).
+   * Chapter number whose mining added the term (null when unknown, e.g.
+   * added by hand). Drives the NEW badge.
    */
   addedAtChapter: number | null;
   createdAt: string;
@@ -74,7 +73,7 @@ export interface KeptTerm {
   category: TermCategory;
 }
 
-/** One-character terms match inside unrelated words, so they never enter the glossary (Ch. 3). */
+/** One-character terms match inside unrelated words, so they never enter the glossary. */
 export function isGlossaryEligible(zh: string): boolean {
   return [...zh.trim()].length >= 2;
 }

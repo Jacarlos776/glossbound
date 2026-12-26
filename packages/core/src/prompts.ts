@@ -1,6 +1,6 @@
 import type { Term } from './terms';
 
-/** Experiment arm. The preamble differs ONLY here; source text is never touched. */
+/** Which glossary terms go in the prompt: none, all, or those in the text. The extension uses 'matched'. */
 export type GlossaryArm = 'none' | 'whole' | 'matched';
 
 export interface AssembledPrompt {
@@ -9,15 +9,15 @@ export interface AssembledPrompt {
   injectedIds: string[];
 }
 
-/** One glossary line, Appendix A.2: `- {en} ({zh}) [{category}]`. */
+/** One glossary line: `- {en} ({zh}) [{category}]`. */
 export function formatTermRow(t: Term): string {
   return `- ${t.en} (${t.zh}) [${t.category}]`;
 }
 
 /**
- * Appendix A.2 translation prompt, one builder for all arms. `rows` are the
+ * The translation prompt. `rows` are the
  * already-selected terms (every term for whole, matcher hits for matched,
- * [] for none). A glossary arm with no rows gets the no-glossary prompt.
+ * [] for none). With no rows, the glossary block is left out.
  */
 export function assemblePrompt(
   paragraphs: string[],

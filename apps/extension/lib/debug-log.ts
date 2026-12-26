@@ -63,5 +63,4 @@ const STEP_LABEL: Record<string, string> = {
   gate: 'Term search',
   translate: 'Translation',
   title: 'Novel title',
-  extract: 'Extract',
 };

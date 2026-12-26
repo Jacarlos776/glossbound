@@ -264,7 +264,7 @@ describe('runChapter batching + cache (stubbed fetch)', () => {
     expect(fetchCalls).toBe(1);
     expect(r.run.batchSize).toBe('chapter');
     expect(r.texts).toHaveLength(30);
-    // No cache passed (benchmark mode): the rerun pays again.
+    // No cache passed: the rerun pays again.
     await runChapter({ ...deps, batchSize: 'chapter' });
     expect(fetchCalls).toBe(2);
   });

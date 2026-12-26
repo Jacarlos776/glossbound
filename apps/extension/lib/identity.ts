@@ -1,7 +1,7 @@
 import { matchSiteRule } from './site-rules';
 
 /**
- * Which glossary a page belongs to (D76). Known sites with a book-id
+ * Which glossary a page belongs to. Known sites with a book-id
  * pattern map to `${site}:${bookId}` with no user step. Everything else
  * uses a binding the user makes once per book: the chapter URL minus its
  * last path segment, which on most novel sites is the book's folder.

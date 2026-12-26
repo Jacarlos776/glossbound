@@ -32,7 +32,7 @@ export interface Occurrence {
 }
 
 /**
- * Leftmost-longest, non-overlapping substring matching (Ch. 3 System).
+ * Leftmost-longest, non-overlapping substring matching.
  * Scanning left to right, at each position take the longest glossary term
  * that matches there and skip past it, so a shorter term nested inside a
  * longer match is not matched again. One-character terms never match.

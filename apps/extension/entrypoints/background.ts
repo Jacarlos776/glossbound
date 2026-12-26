@@ -318,7 +318,7 @@ async function translateTab(tabId: number): Promise<TranslateResponse> {
     const extraUsage: LlmUsage[] = [];
     let extraCalls = 0;
 
-    // English title once per novel (D76). Failure is cosmetic: carry on.
+    // English title once per novel. Failure is cosmetic: carry on.
     if (!novel.titleEn) {
       try {
         const t = await translateTitle({ apiKey, model, endpoint, title: novel.title });
@@ -340,7 +340,7 @@ async function translateTab(tabId: number): Promise<TranslateResponse> {
       }
     }
 
-    // The chapter title rides along as paragraph 0, as in GuoFeng's chapters.
+    // The chapter title rides along as paragraph 0.
     // Many sites already repeat it as the first line of the text: then it is
     // paragraph 0 as-is, not added a second time.
     const title = page.chapterTitle.trim();

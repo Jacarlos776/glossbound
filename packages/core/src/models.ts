@@ -5,7 +5,7 @@ export interface ModelInfo {
   recommended?: boolean;
 }
 
-/** Default Gemini model. */
+/** Gemini model used until the reader picks another in Settings. */
 export const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 
 /**

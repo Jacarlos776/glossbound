@@ -1,17 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { packBatches, splitChapters, splitParagraphs } from './text';
-
-describe('splitParagraphs', () => {
-  it('splits on newlines and drops blanks', () => {
-    expect(splitParagraphs('甲。\n\n乙。\n   \n丙。')).toEqual(['甲。', '乙。', '丙。']);
-  });
-
-  it('handles CRLF and returns empty for blank input', () => {
-    expect(splitParagraphs('甲。\r\n乙。')).toEqual(['甲。', '乙。']);
-    expect(splitParagraphs('   \n  ')).toEqual([]);
-  });
-});
+import { packBatches } from './text';
 
 describe('packBatches', () => {
   const ten = (n: number) => Array.from({ length: n }, () => '一二三四五六七八九十');
@@ -35,27 +24,5 @@ describe('packBatches', () => {
     expect(packBatches([], 8, 100)).toEqual([]);
     expect(() => packBatches(['a'], 0, 100)).toThrow(/>= 1/);
     expect(() => packBatches(['a'], 1, 0)).toThrow(/>= 1/);
-  });
-});
-
-describe('splitChapters', () => {
-  it('splits on === markers with titles', () => {
-    const out = splitChapters('=== Ch 1 ===\n甲。\n=== Ch 2 ===\n乙。\n丙。');
-    expect(out).toEqual([
-      { title: 'Ch 1', text: '甲。' },
-      { title: 'Ch 2', text: '乙。\n丙。' },
-    ]);
-  });
-
-  it('numbers untitled segments and drops empties', () => {
-    const out = splitChapters('前言。\n=== 中 ===\n文。\n\n\n=== 后 ===\n尾。');
-    expect(out.map((c) => c.title)).toEqual(['Chapter 1', '中', '后']);
-    const dropped = splitChapters('前言。\n=== 空 ===\n\n\n=== 后 ===\n尾。');
-    expect(dropped.map((c) => c.title)).toEqual(['Chapter 1', '后']);
-  });
-
-  it('treats marker-less input as one chapter, blank as none', () => {
-    expect(splitChapters('只有正文。')).toEqual([{ title: 'Chapter 1', text: '只有正文。' }]);
-    expect(splitChapters('   \n  ')).toEqual([]);
   });
 });

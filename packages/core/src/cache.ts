@@ -1,12 +1,9 @@
 /**
  * Translation cache keys. FNV-1a 32-bit hex over model + the exact prompt.
- * The prompt already contains the paragraphs, the arm's glossary block and
+ * The prompt already contains the paragraphs, the glossary block and
  * the instructions, so any change to what the model would see is a miss and
  * an unchanged prompt is a hit, however the glossary grew elsewhere.
- * Collision risk is negligible at experiment scale.
- *
- * Benchmark runs pass no cache (Ch. 3: caching is disabled so token and call
- * counts reflect each arm's full cost); the extension uses one.
+ * Collision risk is negligible for the few hundred entries kept.
  */
 export function fnv1a(input: string): string {
   let h = 0x811c9dc5;

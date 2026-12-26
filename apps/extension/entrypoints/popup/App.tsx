@@ -13,7 +13,7 @@ import SettingsView from './SettingsView';
 
 export type View = 'main' | 'glossary' | 'settings' | 'debug';
 
-/** Popup shell (design: figures/mockups/popup.html, glossary.html). */
+/** Popup shell: loads the tab's state and switches between views. */
 export default function App() {
   /** null while loading. The page is not read until the reader has agreed. */
   const [agreed, setAgreed] = useState<boolean | null>(null);

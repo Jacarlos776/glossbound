@@ -1,5 +1,5 @@
 /**
- * Word segmentation for TF-IDF mining (Ch. 3 Per-Chapter Loop, D78).
+ * Word segmentation for TF-IDF mining.
  *
  * The segmenter itself is injected: jieba-wasm needs async WASM init in the
  * browser (`init()` from 'jieba-wasm/web') but is synchronous in Node, so each

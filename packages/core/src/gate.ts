@@ -1,7 +1,7 @@
 import { generateJson, type LlmEndpoint, type LlmUsage } from './llm';
 import { isGlossaryEligible, isTermCategory, type KeptTerm, type TermCategory } from './terms';
 
-/** Appendix A.1: keep/discard gate at temperature 0.2. */
+/** Low, so keep/discard decisions stay steady between runs. */
 export const GATE_TEMPERATURE = 0.2;
 
 export function buildGatePrompt(chapterText: string, candidates: string[]): string {
@@ -51,7 +51,7 @@ export interface GateDecision {
 export const MAX_FULL_NAME_CHARS = 12;
 
 /**
- * Whether `zh` is an acceptable full name for one of the candidates (D83):
+ * Whether `zh` is an acceptable full name for one of the candidates:
  * it occurs verbatim in the chapter, contains a candidate, is at most
  * MAX_FULL_NAME_CHARS long, and has no punctuation or spaces other than the
  * middle dot used in transliterated names (希恩·麦格).
@@ -67,7 +67,7 @@ function fullNameOf(zh: string, candidates: string[], chapterText: string): stri
  * Tolerant parse. The gate decides membership, so the parser never adds a
  * term on its own: only answers the model marked keep:true with a non-empty
  * English rendering survive, and each must be a candidate or a full name
- * that contains a candidate and occurs verbatim in the chapter (D83).
+ * that contains a candidate and occurs verbatim in the chapter.
  * Anything else is dropped with a warning; an unknown category becomes
  * "setting".
  */

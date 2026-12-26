@@ -33,10 +33,12 @@ import type {
   TabState,
   TranslateResponse,
 } from '../lib/messages';
+import { requireConsent } from '../lib/consent';
 import { appendDebug, type DebugEntry } from '../lib/debug-log';
 import type { ActiveLlm } from '../lib/llm-settings';
 import {
   batchSizeItem,
+  consentItem,
   debugItem,
   debugLogItem,
   getActiveLlm,
@@ -280,6 +282,7 @@ function friendlyError(err: unknown, llm: ActiveLlm | null): string {
 }
 
 async function translateTab(tabId: number): Promise<TranslateResponse> {
+  requireConsent(await consentItem.getValue());
   const running = await runningTabsItem.getValue();
   if (running.includes(tabId)) throw new Error('This tab is already translating.');
   await runningTabsItem.setValue([...running, tabId]);

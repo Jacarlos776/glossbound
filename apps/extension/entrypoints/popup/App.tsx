@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 
+import { hasConsent } from '../../lib/consent';
 import type { StateResponse, TabState } from '../../lib/messages';
+import { consentItem } from '../../lib/settings';
 
 import { withTimeout } from './async';
+import ConsentView from './ConsentView';
 import DebugView from './DebugView';
 import GlossaryView from './GlossaryView';
 import MainView from './MainView';
@@ -12,6 +15,8 @@ export type View = 'main' | 'glossary' | 'settings' | 'debug';
 
 /** Popup shell (design: figures/mockups/popup.html, glossary.html). */
 export default function App() {
+  /** null while loading. The page is not read until the reader has agreed. */
+  const [agreed, setAgreed] = useState<boolean | null>(null);
   const [view, setView] = useState<View>('main');
   const [tabId, setTabId] = useState<number | null>(null);
   const [state, setState] = useState<TabState | null>(null);
@@ -33,6 +38,14 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    void consentItem.getValue().then(
+      (v) => setAgreed(hasConsent(v)),
+      () => setAgreed(false),
+    );
+  }, []);
+
+  useEffect(() => {
+    if (!agreed) return;
     void (async () => {
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
       if (tab?.id === undefined) {
@@ -42,7 +55,7 @@ export default function App() {
       setTabId(tab.id);
       await refresh(tab.id);
     })();
-  }, [refresh]);
+  }, [agreed, refresh]);
 
   // Reopened while a run is going: poll until it finishes.
   useEffect(() => {
@@ -51,6 +64,8 @@ export default function App() {
     return () => clearInterval(t);
   }, [tabId, state, refresh]);
 
+  if (agreed === null) return null;
+  if (!agreed) return <ConsentView onAgree={() => setAgreed(true)} />;
   if (view === 'debug') return <DebugView onBack={() => setView('settings')} />;
   if (view === 'settings') {
     return (

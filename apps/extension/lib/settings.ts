@@ -45,6 +45,9 @@ export async function getActiveLlm(): Promise<ActiveLlm> {
   return activeLlm(id, await getProviderSettings(id));
 }
 
+/** Which version of the privacy notice the reader agreed to; 0 = none yet. */
+export const consentItem = storage.defineItem<number>('local:consent', { defaultValue: 0 });
+
 /** Debug mode: record every model call and error. Kept across extension reloads. */
 export const debugItem = storage.defineItem<boolean>('local:debug', { defaultValue: false });
 export const debugLogItem = storage.defineItem<DebugEntry[]>('local:debugLog', {

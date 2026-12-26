@@ -468,3 +468,19 @@ html[data-layout='page'] .term-fields select {
 .dbg-msg {
   color: var(--danger);
 }
+
+/* First-use privacy notice */
+.consent {
+  line-height: 1.45;
+}
+.consent h2 {
+  font-size: 15px;
+  margin-bottom: 8px;
+}
+.consent p {
+  margin-bottom: 10px;
+}
+.consent ul {
+  margin: -4px 0 10px;
+  padding-left: 18px;
+}

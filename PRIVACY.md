@@ -1,11 +1,14 @@
 # Glossbound privacy policy
 
-Last updated: December 25, 2026
+Last updated: December 26, 2026
 
 Glossbound is a Chrome extension that translates Chinese webnovel chapters and keeps a glossary
 for each novel. It has no server and no account. The developer does not receive any of your data.
 
 ## What is sent, and where
+
+The first time you open Glossbound, it shows a short version of this policy. It sends nothing and
+does not translate until you agree.
 
 When you click **Translate chapter**, Glossbound sends the following to the translation service
 you chose in Settings, and to nobody else:

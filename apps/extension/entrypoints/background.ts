@@ -100,7 +100,7 @@ let ready: Promise<IdfTable> | null = null;
 function ensureMiningAssets(): Promise<IdfTable> {
   ready ??= (async () => {
     await init({ module_or_path: chrome.runtime.getURL('/jieba.wasm') });
-    const res = await fetch(chrome.runtime.getURL('/idf-guofeng-v1.json'));
+    const res = await fetch(chrome.runtime.getURL('/idf-zhwiki-jieba-v1.json'));
     if (!res.ok) throw new Error('IDF table missing from the extension build.');
     return (await res.json()) as IdfTable;
   })().catch((err) => {

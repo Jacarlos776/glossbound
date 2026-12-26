@@ -1,17 +1,17 @@
 /**
- * TF-IDF candidate ranking (Ch. 3 Per-Chapter Loop; D53, D79).
+ * TF-IDF candidate ranking.
  *
- * TF: raw count of the token in the chapter. IDF: from a table of chapter
- * document frequencies over the other GuoFeng V1 novels, built offline by
+ * TF: raw count of the token in the chapter. IDF: from a table of document
+ * frequencies over Chinese Wikipedia and jieba's dictionary, built offline by
  * tools/build-idf.mjs. Tokens absent from the table get df = 0 (rarest).
  */
 export interface IdfTable {
-  /** Number of chapters (documents) the table was built from. */
+  /** Number of documents the table was built from. */
   docs: number;
-  /** Chapter document frequency per token (tokens with low df may be pruned). */
+  /** Document frequency per token (tokens with low df may be pruned). */
   df: Record<string, number>;
   source?: string;
-  excludedBook?: string;
+  license?: string;
   segmenter?: string;
   minDf?: number;
 }

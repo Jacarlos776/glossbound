@@ -83,7 +83,7 @@ chapter text
 ```
 
 - **Term discovery:** chapters are segmented with `jieba-wasm` in the service worker and
-  scored against a bundled IDF table, so recurring names rank high and common words rank
+  scored against a bundled word-frequency (IDF) table, so recurring names rank high and common words rank
   low. Only candidates not already in the glossary go to the model.
 - **Matching:** leftmost-longest, non-overlapping substring match; one-character terms are
   ignored.
@@ -157,4 +157,10 @@ Chapter text goes only to the translation service you choose. See [PRIVACY.md](P
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+The code is MIT. See [LICENSE](LICENSE).
+
+The word-frequency table (`apps/extension/public/idf-zhwiki-jieba-v1.json`) is separate. It is
+derived from [Chinese Wikipedia](https://zh.wikipedia.org/) articles by their contributors
+(December 2026 dump; counted, converted to Simplified Chinese and filtered) and from the
+dictionary of [jieba](https://github.com/fxsjy/jieba) (MIT, © Sun Junyi), and is shared under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).

@@ -1,7 +1,7 @@
 // Copy jieba-wasm's browser WASM into public/ so the service worker can load
 // it by URL (chrome.runtime.getURL('jieba.wasm')). Runs before dev/build.
-// The IDF table (public/idf-guofeng-v1.json) is committed; rebuild it with
-// tools/build-idf.mjs and copy it here if the segmenter changes.
+// The IDF table (public/idf-zhwiki-jieba-v1.json) is committed; rebuild it with
+// tools/build-idf.mjs if the segmenter changes.
 import { copyFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';

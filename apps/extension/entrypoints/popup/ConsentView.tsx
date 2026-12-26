@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { CONSENT_VERSION } from '../../lib/consent';
+import { CONSENT_VERSION, PRIVACY_POLICY_URL } from '../../lib/consent';
 import { consentItem } from '../../lib/settings';
 
 /** Shown before anything else until the reader agrees. Keep in step with PRIVACY.md. */
@@ -43,7 +43,10 @@ export default function ConsentView(props: { onAgree: () => void }) {
         </p>
         <p>
           Your key, glossaries, saved translations and a list of chapters you translated stay in
-          this browser. Glossbound&rsquo;s developer receives nothing.
+          this browser. Glossbound&rsquo;s developer receives nothing.{' '}
+          <a className="link" href={PRIVACY_POLICY_URL} target="_blank" rel="noreferrer">
+            Full privacy policy
+          </a>
         </p>
         <button className="btn primary" onClick={() => void agree()}>
           I agree

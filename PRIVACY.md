@@ -62,4 +62,4 @@ and keep their terms consistent.
 ## Changes and questions
 
 Changes to this policy are published on this page with a new date. For questions, open an issue at
-<https://github.com/Jacarlos776/Translation-Project/issues>.
+<https://github.com/Jacarlos776/glossbound/issues>.

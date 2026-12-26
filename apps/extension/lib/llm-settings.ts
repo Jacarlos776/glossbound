@@ -13,17 +13,15 @@ export type SavedProviders = Partial<Record<ProviderId, ProviderSettings>>;
 
 /**
  * A provider's settings as the form and the translator see them. Gemini
- * falls back to the key saved before providers existed, then to a key baked
- * into the build.
+ * falls back to the key saved before providers existed.
  */
 export function resolveProviderSettings(
   id: ProviderId,
   saved: SavedProviders,
   legacyGeminiKey: string,
-  bakedGeminiKey: string,
 ): ProviderSettings {
   const s = saved[id];
-  const fallbackKey = id === 'gemini' ? legacyGeminiKey.trim() || bakedGeminiKey : '';
+  const fallbackKey = id === 'gemini' ? legacyGeminiKey.trim() : '';
   return {
     apiKey: s?.apiKey.trim() || fallbackKey,
     model: s?.model.trim() || providerPreset(id).defaultModel,

@@ -16,7 +16,6 @@ import {
 } from '../../lib/llm-settings';
 import {
   apiKeyItem,
-  BAKED_API_KEY,
   BATCH_OPTIONS,
   batchSizeItem,
   debugItem,
@@ -66,24 +65,19 @@ export default function SettingsView(props: { onBack: () => void; onOpenDebug: (
       setProvider(id);
       setSaved(s);
       setLegacyKey(legacy);
-      // The form shows the reader's own key only, never the baked one.
-      setForm(resolveProviderSettings(id, s, legacy, ''));
+      setForm(resolveProviderSettings(id, s, legacy));
       setBatch(b);
     });
   }, []);
 
   const preset = providerPreset(provider);
-  /** The baked study key stands in for an empty Gemini key. */
-  const effective = (): ProviderSettings => ({
-    ...form,
-    apiKey: form.apiKey.trim() || (provider === 'gemini' ? BAKED_API_KEY : ''),
-  });
+  const effective = (): ProviderSettings => ({ ...form, apiKey: form.apiKey.trim() });
 
   const switchTo = (id: ProviderId) => {
     // Keep what was typed for the old provider until Save, then load the new one's.
     setSaved((s) => ({ ...s, [provider]: form }));
     setProvider(id);
-    setForm(resolveProviderSettings(id, { ...saved, [provider]: form }, legacyKey, ''));
+    setForm(resolveProviderSettings(id, { ...saved, [provider]: form }, legacyKey));
     setModels([]);
     setStatus(null);
   };
@@ -213,13 +207,7 @@ export default function SettingsView(props: { onBack: () => void; onOpenDebug: (
           autoComplete="off"
           value={form.apiKey}
           onChange={(e) => setForm({ ...form, apiKey: e.target.value })}
-          placeholder={
-            provider === 'gemini' && BAKED_API_KEY
-              ? 'Using the study key'
-              : preset.needsKey
-                ? 'Paste your key'
-                : 'Not needed for most local servers'
-          }
+          placeholder={preset.needsKey ? 'Paste your key' : 'Not needed for most local servers'}
         />
         <div className="note">Stored only in this browser.</div>
 

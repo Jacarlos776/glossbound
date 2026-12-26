@@ -4,25 +4,25 @@ import { describe, expect, it } from 'vitest';
 import { activeLlm, originPattern, resolveProviderSettings } from './llm-settings';
 
 describe('resolveProviderSettings', () => {
-  it('keeps the Gemini key saved before providers existed, then the baked key', () => {
-    expect(resolveProviderSettings('gemini', {}, ' old-key ', 'baked')).toEqual({
+  it('keeps the Gemini key saved before providers existed until a new one is saved', () => {
+    expect(resolveProviderSettings('gemini', {}, ' old-key ')).toEqual({
       apiKey: 'old-key',
       model: DEFAULT_MODEL,
       baseUrl: '',
     });
-    expect(resolveProviderSettings('gemini', {}, '', 'baked').apiKey).toBe('baked');
+    expect(resolveProviderSettings('gemini', {}, '').apiKey).toBe('');
     expect(
-      resolveProviderSettings('gemini', { gemini: { apiKey: 'new', model: 'm' } }, 'old', 'baked'),
+      resolveProviderSettings('gemini', { gemini: { apiKey: 'new', model: 'm' } }, 'old'),
     ).toMatchObject({ apiKey: 'new', model: 'm' });
   });
 
   it('never gives the Gemini key to another provider', () => {
-    expect(resolveProviderSettings('openai', {}, 'old-key', 'baked')).toEqual({
+    expect(resolveProviderSettings('openai', {}, 'old-key')).toEqual({
       apiKey: '',
       model: '',
       baseUrl: '',
     });
-    expect(resolveProviderSettings('deepseek', {}, '', '').model).toBe('deepseek-chat');
+    expect(resolveProviderSettings('deepseek', {}, '').model).toBe('deepseek-chat');
   });
 });
 

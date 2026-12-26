@@ -25,18 +25,10 @@ export const batchSizeItem = storage.defineItem<BatchSetting>('local:batchSize',
   defaultValue: DEFAULT_BATCH_SIZE,
 });
 
-/**
- * Rater build (D65 A8): `WXT_GEMINI_API_KEY=... npm run build` bakes the
- * study key in, so SUS testers need no key of their own. Anyone holding the
- * build can extract it; revoke the key after the study.
- */
-export const BAKED_API_KEY: string =
-  (import.meta.env.WXT_GEMINI_API_KEY as string | undefined) ?? '';
-
-/** One provider's settings, with Gemini's older key and the baked key as fallbacks. */
+/** One provider's settings, with Gemini's older key as a fallback. */
 export async function getProviderSettings(id: ProviderId) {
   const [saved, legacy] = await Promise.all([providersItem.getValue(), apiKeyItem.getValue()]);
-  return resolveProviderSettings(id, saved, legacy, BAKED_API_KEY);
+  return resolveProviderSettings(id, saved, legacy);
 }
 
 /** The provider translations go to right now. */
